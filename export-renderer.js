@@ -163,9 +163,21 @@ async function renderExport(data) {
       item.title || `Work sample ${index + 1}`,
       "Work samples",
     );
-    if (item.title || item.description || attachmentMarkup) {
+    const imageAttachments = await Promise.all((item.images || []).map((image, imageIndex) =>
+      renderAttachment(image, `${item.title || `Work sample ${index + 1}`} image ${imageIndex + 1}`, image.fileName || `Work sample image ${imageIndex + 1}`, "Work samples"),
+    ));
+    if (item.title || item.description || item.link || attachmentMarkup || imageAttachments.some(Boolean)) {
+      let projectLink = "";
+      if (item.link?.trim()) {
+        try {
+          const url = new URL(item.link.trim());
+          if (["http:", "https:"].includes(url.protocol)) {
+            projectLink = `<p><a href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${esc(url.href)}</a></p>`;
+          }
+        } catch {}
+      }
       workSamples.push(
-        `<article class="portfolio-entry"><h3>${esc(item.title || `Work sample ${index + 1}`)}</h3><p>${esc(item.description || "")}</p>${attachmentMarkup}</article>`,
+        `<article class="portfolio-entry"><h3>${esc(item.title || `Work sample ${index + 1}`)}</h3><p>${esc(item.description || "")}</p>${projectLink}${attachmentMarkup}${imageAttachments.join("")}</article>`,
       );
     }
   }

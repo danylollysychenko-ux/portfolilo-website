@@ -94,7 +94,7 @@ const attachmentMarkup = async (
       const context = canvas.getContext("2d");
       await page.render({ canvasContext: context, viewport }).promise;
       const linkMarkup = link
-        ? `<a class="attachment-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open project link</a>`
+        ? `<a class="attachment-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(link)}</a>`
         : "";
       return `<div class="attachment-card ${cardClass}"><div class="attachment-preview"><img src="${canvas.toDataURL("image/png")}" alt="${esc(fileName)} first page"></div><div class="attachment-caption"><span class="attachment-status">First page shown</span>${linkMarkup}</div></div>`;
     } catch (error) {
@@ -166,7 +166,8 @@ async function renderExport(data) {
         item.description ||
         item.reflection ||
         item.link ||
-        asFile(item.file)?.fileRef),
+        asFile(item.file)?.fileRef ||
+        item.images?.some((image) => image?.fileRef)),
   );
   for (const [index, item] of sampleItems.entries()) {
     const attachment = await attachmentMarkup(
@@ -174,11 +175,23 @@ async function renderExport(data) {
       item.title || `Work sample ${index + 1}`,
       "Work samples",
     );
+    const imageAttachments = await Promise.all((item.images || []).map((image, imageIndex) =>
+      attachmentMarkup(image, `${item.title || `Work sample ${index + 1}`} image ${imageIndex + 1}`, "Work samples"),
+    ));
+    let projectLink = "";
+    if (item.link?.trim()) {
+      try {
+        const url = new URL(item.link.trim());
+        if (["http:", "https:"].includes(url.protocol)) {
+          projectLink = `<p><a href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${esc(url.href)}</a></p>`;
+        }
+      } catch {}
+    }
     workSamples.push(
       entry(
         item.title || `Work sample ${index + 1}`,
         item.description || "",
-        attachment,
+        `${projectLink}${attachment}${imageAttachments.join("")}`,
       ),
     );
   }

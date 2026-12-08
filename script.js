@@ -730,7 +730,6 @@ function isSectionDone(id) {
     return state.careersafe.every((x) => x.choice && x.file);
   if (id === "academics")
     return !!(
-      state.academics.postSecondary &&
       state.academics.growth &&
       state.academics.reflection1 &&
       state.academics.reflection2
@@ -751,7 +750,6 @@ function progress() {
     state.accomplishments.accomplishments.length > 0,
     state.careersafe.every((x) => x.choice && x.file),
     !!(
-      state.academics.postSecondary &&
       state.academics.growth &&
       state.academics.reflection1 &&
       state.academics.reflection2
@@ -789,6 +787,12 @@ function render() {
     state.custom.accent || "#c97245",
   );
   $("#editor").innerHTML = views[current]();
+  if (current === "about") {
+    const interests = $('#editor [data-bind="aboutMe.interests"]');
+    const note = document.createElement("small");
+    note.textContent = "Separate each interest with a comma.";
+    interests.insertAdjacentElement("afterend", note);
+  }
   bindEditor();
   markRequiredFields();
   if (current === "about") loadProfilePositionPreview();
@@ -827,7 +831,8 @@ function markRequiredFields() {
     }
   } else if (current === "academics") {
     for (const key of ["postSecondary", "growth", "reflection1", "reflection2", "employment", "employers", "education"])
-      field(`[data-file="supportingAcademics.documents.${key}"]`);
+      if (key !== "postSecondary" && key !== "education")
+        field(`[data-file="supportingAcademics.documents.${key}"]`);
 }
   for (const selector of selectors) {
     document.querySelectorAll(selector).forEach((control) => {
@@ -958,7 +963,7 @@ function portfolioChecklistItems() {
       return {
         id: `work-sample-${index + 1}`,
         label: `Work Sample ${index + 1}`,
-        done: hasText(sample.title) && (hasText(sample.description) || hasAttachment(sample.file)),
+        done: hasText(sample.title) && (hasText(sample.description) || hasAttachment(sample.file) || sample.images?.some(hasAttachment)),
         optional: index >= 5,
         group: "samples",
         target: "work-samples",
@@ -995,6 +1000,7 @@ function portfolioChecklistItems() {
       id: `academic-${key}`,
       label,
       done: hasAttachment(academicDocuments[key]),
+      optional: key === "postSecondary" || key === "education",
       group: "academics",
       target: "supporting-academics",
     })),
@@ -1063,6 +1069,10 @@ function fileUpload(key, label, bind) {
     value = value.fileName || value.name || "";
   return `<div class="upload-box"><div><strong>${value ? "File attached" : "No file attached"}</strong><small>${isProfileImage ? "PNG, JPG, JPEG, GIF, or WEBP image" : "PDF, DOC, DOCX, or image"} · drag a file here or browse</small></div><label class="upload-label">${label}<input type="file" data-file="${path}" accept="${accept}"></label></div>${value ? `<div class="file-item"><span>${esc(value)}</span><button type="button" data-remove-file="${path}">Remove</button></div>` : ""}`;
 }
+function sampleImagesUpload(index, images = []) {
+  const files = Array.isArray(images) ? images : [];
+  return `<div class="upload-box"><div><strong>${files.length ? `${files.length} image${files.length === 1 ? "" : "s"} attached` : "No images attached"}</strong><small>PNG, JPG, GIF, or WEBP · select multiple images</small></div><label class="upload-label">Add images<input type="file" data-multiple-images="${index}" accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp" multiple></label></div>${files.length ? `<div class="file-list">${files.map((file, imageIndex) => `<div class="file-item"><span>${esc(file.fileName || `Image ${imageIndex + 1}`)}</span><button type="button" data-remove-sample-image="${index}.${imageIndex}">Remove</button></div>`).join("")}</div>` : ""}`;
+}
 function documentsView() {
   return (
     heading(
@@ -1098,7 +1108,7 @@ function samplesView() {
       "Work samples",
       `Add at least 5 projects. You can include more to show range and growth.`,
     ) +
-    `${state.samples.length < 5 ? '<div class="warning"><strong>Add ' + (5 - state.samples.length) + " more work sample" + (5 - state.samples.length === 1 ? "" : "s") + " to meet the requirement.</strong></div>" : ""}<section class="section-card">${state.samples.map((x, i) => `<div class="repeater"><div class="repeater-header"><strong>Work sample ${i + 1}</strong><button class="remove-button" data-remove-sample="${i}">Remove</button></div><div class="field-grid"><label class="field-label">Title<input data-sample="${i}.title" value="${esc(x.title)}" placeholder="e.g. Java Calculator"></label><label class="field-label">Date<input type="date" data-sample="${i}.date" value="${esc(dateInputValue(x.date))}">${datePickerNote(x.date)}</label><label class="field-label">Class / project<input data-sample="${i}.classOrProject" value="${esc(x.classOrProject)}" placeholder="e.g. Programming II"></label><label class="field-label">Skills demonstrated<input data-sample="${i}.skills" value="${esc(sampleSkillsText(x))}" placeholder="Java, problem solving"></label><label class="field-label field-full">Description<textarea data-sample="${i}.description" placeholder="What did you build, and what did you learn?">${esc(x.description)}</textarea></label><label class="field-label field-full">Reflection<textarea data-sample="${i}.reflection" placeholder="What did this project teach you?">${esc(x.reflection)}</textarea></label><label class="field-label field-full">Optional link<input data-sample="${i}.link" value="${esc(x.link)}" placeholder="https://..."></label></div>${fileUpload("sample" + i, "Attach work sample", "samples." + i + ".file")}${publicationControl(x, `samples.${i}`, "workSample")}</div>`).join("")}<button class="add-button" data-add="sample">+ Add work sample</button></section>`
+    `${state.samples.length < 5 ? '<div class="warning"><strong>Add ' + (5 - state.samples.length) + " more work sample" + (5 - state.samples.length === 1 ? "" : "s") + " to meet the requirement.</strong></div>" : ""}<section class="section-card">${state.samples.map((x, i) => `<div class="repeater"><div class="repeater-header"><strong>Work sample ${i + 1}</strong><button class="remove-button" data-remove-sample="${i}">Remove</button></div><div class="field-grid"><label class="field-label">Title<input data-sample="${i}.title" value="${esc(x.title)}" placeholder="e.g. Java Calculator"></label><label class="field-label">Date<input type="date" data-sample="${i}.date" value="${esc(dateInputValue(x.date))}">${datePickerNote(x.date)}</label><label class="field-label">Class / project<input data-sample="${i}.classOrProject" value="${esc(x.classOrProject)}" placeholder="e.g. Programming II"></label><label class="field-label">Skills demonstrated<input data-sample="${i}.skills" value="${esc(sampleSkillsText(x))}" placeholder="Java, problem solving"></label><label class="field-label field-full">Description<textarea data-sample="${i}.description" placeholder="What did you build, and what did you learn?">${esc(x.description)}</textarea></label><label class="field-label field-full">Reflection<textarea data-sample="${i}.reflection" placeholder="What did this project teach you?">${esc(x.reflection)}</textarea></label><label class="field-label field-full">Optional link<input data-sample="${i}.link" value="${esc(x.link)}" placeholder="https://..."></label></div>${fileUpload("sample" + i, "Attach work sample", "samples." + i + ".file")}${sampleImagesUpload(i, x.images)}${publicationControl(x, `samples.${i}`, "workSample")}</div>`).join("")}<button class="add-button" data-add="sample">+ Add work sample</button></section>`
   );
 }
 function credentialsView() {
@@ -1323,6 +1333,9 @@ function bindEditor() {
   document.querySelectorAll("[data-remove-resume-attachment]").forEach((el) =>
     (el.onclick = () => removeResumeAttachment(Number(el.dataset.removeResumeAttachment))),
   );
+  document.querySelectorAll("[data-remove-sample-image]").forEach((el) =>
+    (el.onclick = () => removeSampleImage(el.dataset.removeSampleImage)),
+  );
   document.querySelectorAll("[data-theme]").forEach(
     (el) =>
       (el.onclick = () => {
@@ -1501,6 +1514,15 @@ function removeResumeAttachment(index) {
   save(true);
   render();
 }
+function removeSampleImage(path) {
+  const [sampleIndex, imageIndex] = path.split(".").map(Number);
+  const images = state.workSamples[sampleIndex]?.images;
+  if (!Array.isArray(images) || !Number.isInteger(imageIndex) || imageIndex < 0 || imageIndex >= images.length) return;
+  const [image] = images.splice(imageIndex, 1);
+  if (image?.fileRef) portfolioStore()?.removeFile(image.fileRef);
+  save(true);
+  render();
+}
 function closeMenu() {
   $("#sidebar").classList.remove("open");
 }
@@ -1613,7 +1635,8 @@ function ensurePortableShape(portfolio) {
     return entry;
   });
   portfolio.workSamples = Array.isArray(portfolio.workSamples) ? portfolio.workSamples : [];
-  portfolio.workSamples.forEach((record) => { record.publicationStatus = publicationStatus(record, Boolean(record.title || record.description || record.reflection || record.link || record.file?.fileRef || record.file?.fileName)); });
+  portfolio.workSamples.forEach((record) => { record.images = Array.isArray(record.images) ? record.images : []; });
+  portfolio.workSamples.forEach((record) => { record.publicationStatus = publicationStatus(record, Boolean(record.title || record.description || record.reflection || record.link || record.file?.fileRef || record.file?.fileName || record.images?.length)); });
   linkWorkSampleSkills(portfolio.aboutMe.skills, portfolio.workSamples);
 
   portfolio.sections = Array.isArray(portfolio.sections) ? portfolio.sections : [];
@@ -1725,7 +1748,8 @@ function academicDocument(key, title) {
 }
 function academicUpload(key, title) {
   const item = academicDocument(key, title);
-  return `<section class="section-card"><div class="repeater-header"><div><h2>${title}</h2><p>Describe the evidence and attach its PDF, DOC, or DOCX file.</p></div><span class="requirement-status ${item.fileName ? "done" : ""}">${item.fileName ? "Attached" : "Document required"}</span></div><label class="field-label">Description<textarea data-academic-description="${key}" placeholder="Describe the academic evidence and what it demonstrates.">${esc(item.description)}</textarea></label>${fileUpload("", item.fileName ? "Replace document" : "Upload document", "supportingAcademics.documents." + key)}${publicationControl(item, `supportingAcademics.documents.${key}`, "academic")}</section>`;
+  const optional = key === "postSecondary" || key === "education";
+  return `<section class="section-card"><div class="repeater-header"><div><h2>${title}</h2><p>${optional ? "Optional. Add notes or attach an image or document if you have one." : "Describe the evidence and attach its PDF, DOC, or DOCX file."}</p></div><span class="requirement-status ${item.fileName ? "done" : ""}">${item.fileName ? "Attached" : optional ? "Optional" : "Document required"}</span></div><label class="field-label">Description<textarea data-academic-description="${key}" placeholder="Describe the academic evidence and what it demonstrates.">${esc(item.description)}</textarea></label>${fileUpload("", item.fileName ? "Replace document" : optional ? "Add optional file" : "Upload document", "supportingAcademics.documents." + key)}${publicationControl(item, `supportingAcademics.documents.${key}`, "academic")}</section>`;
 }
 function careerSafeView() {
   const choices = [
@@ -1783,6 +1807,9 @@ function addPortableBindings() {
     document
       .querySelectorAll("[data-file]")
       .forEach((el) => (el.onchange = () => portableFileHandler(el)));
+    document.querySelectorAll("[data-multiple-images]").forEach((el) =>
+      (el.onchange = () => portableFileHandler(el)),
+    );
     document.querySelectorAll("[data-profile-position]").forEach((el) => {
       el.oninput = () => {
         const axis = el.dataset.profilePosition;
@@ -1805,9 +1832,9 @@ function addPortableBindings() {
       zone.ondrop = (event) => {
         event.preventDefault();
         zone.classList.remove("drag-over");
-        const input = zone.querySelector("[data-file]");
-        const file = event.dataTransfer.files?.[0];
-        if (input && file) portableFileHandler(input, file);
+        const input = zone.querySelector("[data-file], [data-multiple-images]");
+        const files = [...(event.dataTransfer.files || [])];
+        if (input && files.length) portableFileHandler(input, input.multiple ? files : files[0]);
       };
     });
     document.querySelectorAll("[data-safe-category]").forEach(
@@ -1876,8 +1903,44 @@ function addPortableBindings() {
   });
 }
 async function portableFileHandler(el, droppedFile = null) {
-  const file = droppedFile || el.files[0];
-  if (!file) return;
+  const isMultipleImages = el.hasAttribute("data-multiple-images");
+  const files = isMultipleImages
+    ? (Array.isArray(droppedFile) ? droppedFile : droppedFile ? [droppedFile] : [...(el.files || [])])
+    : [droppedFile || el.files[0]].filter(Boolean);
+  if (!files.length) return;
+  if (isMultipleImages) {
+    const sample = state.workSamples[Number(el.dataset.multipleImages)];
+    if (!sample) return;
+    const invalid = files.find((file) => !["jpg", "jpeg", "png", "gif", "webp"].includes((file.name || "").toLowerCase().split(".").pop()));
+    if (invalid) {
+      toast("Choose PNG, JPG, JPEG, GIF, or WEBP images.");
+      return;
+    }
+    const store = portfolioStore();
+    if (!store) {
+      toast("File uploads are available in the desktop app.");
+      return;
+    }
+    try {
+      sample.images = Array.isArray(sample.images) ? sample.images : [];
+      for (const file of files) {
+        const extension = file.name.toLowerCase().split(".").pop();
+        const metadata = await store.saveFile({
+          fileName: file.name,
+          fileType: file.type || getMimeType(extension),
+          bytes: new Uint8Array(await file.arrayBuffer()),
+        });
+        sample.images.push(metadata);
+      }
+      save(true);
+      render();
+      toast(`${files.length} image${files.length === 1 ? "" : "s"} saved in the app data folder.`);
+    } catch (error) {
+      toast(error.message || "The images could not be saved on this device.");
+    }
+    return;
+  }
+  const file = files[0];
   const extension = (file.name || "").toLowerCase().split(".").pop();
   const isProfileImage = el.dataset.file === "student.image";
   const allowedExtensions = isProfileImage

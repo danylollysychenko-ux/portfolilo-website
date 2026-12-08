@@ -175,8 +175,11 @@ function assetNamesByReference(portfolio) {
     for (const attachment of record?.attachments || [])
       add(attachment.fileRef, `resume-attachment${path.extname(attachment.fileName || "")}`);
   }
-  for (const sample of portfolio.workSamples || [])
+  for (const sample of portfolio.workSamples || []) {
     add(attachmentFileRef(sample), `work-sample-${slugifyAssetName(sample.title || "project")}`);
+    for (const [index, image] of (sample.images || []).entries())
+      add(image?.fileRef, `work-sample-${slugifyAssetName(sample.title || "project")}-${index + 1}${path.extname(image?.fileName || "")}`);
+  }
   for (const record of portfolio.credentials || [])
     add(attachmentFileRef(record), `credential-${slugifyAssetName(record.name || "certificate")}`);
   for (const record of portfolio.careerSafe?.entries || [])

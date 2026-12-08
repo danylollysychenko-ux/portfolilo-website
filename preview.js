@@ -15,7 +15,7 @@ function renderMetadata(element, primary, date) {
   element.className = "work-sample-meta";
   if (primary) element.append(document.createTextNode(primary));
   if (date) {
-    if (primary) element.append(document.createTextNode(" Â· "));
+    if (primary) element.append(document.createTextNode(" · "));
     const dateLabel = document.createElement("strong");
     dateLabel.className = "metadata-date";
     dateLabel.textContent = displayPortfolioDate(date);
@@ -82,7 +82,7 @@ function renderAboutMe(portfolio = {}) {
   const about = portfolio.aboutMe || {};
   const fullName = [student.firstName, student.lastName].filter(Boolean).join(" ").trim()
     || student.displayName || "Your name";
-  const initials = fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "â€”";
+  const initials = fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "—";
   const setText = (id, value) => { document.getElementById(id).textContent = value; };
   setText("name", fullName);
   setText("monogram", initials);
@@ -90,7 +90,7 @@ function renderAboutMe(portfolio = {}) {
   updateProfilePicture(student.profileImage, fullName, student.profileImagePosition);
   setText("goal", about.careerGoal || "");
   document.getElementById("goal").classList.toggle("hidden", !about.careerGoal);
-  const meta = [portfolio.program?.name, student.graduationYear ? `Class of ${student.graduationYear}` : ""].filter(Boolean).join(" Â· ");
+  const meta = [portfolio.program?.name, student.graduationYear ? `Class of ${student.graduationYear}` : ""].filter(Boolean).join(" · ");
   setText("meta", meta);
   document.getElementById("meta").classList.toggle("hidden", !meta);
   setText("biography", about.biography || "");
@@ -124,7 +124,7 @@ function renderAboutMe(portfolio = {}) {
     labelElement.textContent = label;
     const pageNumber = document.createElement("span");
     pageNumber.className = "page-number";
-    pageNumber.textContent = "â€”";
+    pageNumber.textContent = "—";
     const leader = document.createElement("span");
     leader.className = "contents-leader";
     leader.setAttribute("aria-hidden", "true");
@@ -361,22 +361,35 @@ async function renderWorkSamples(portfolio) {
           linkElement.href = link.href;
           linkElement.target = "_blank";
           linkElement.rel = "noopener noreferrer";
-          linkElement.textContent = "Open project link";
+          linkElement.textContent = link.href;
           card.append(linkElement);
         }
       } catch {}
     }
 
     const attachment = document.createElement("div");
-    attachment.className = "document-pages work-sample-attachment";
-    if (sample.file?.fileRef || sample.file?.fileName) {
-      const file = documentFile(sample.file);
-      attachment.dataset.fileRef = file.fileRef || "";
-      attachment.dataset.fileName = file.fileName || "";
-      if (file.fileRef) attachment.classList.add("work-sample-has-file");
-      else attachment.textContent = "The attached file is missing its file reference.";
-    } else {
-      attachment.textContent = "No file attached.";
+    attachment.className = "work-sample-attachment";
+    const file = documentFile(sample.file);
+    if (file?.fileRef || file?.fileName) {
+      const filePreview = document.createElement("div");
+      filePreview.className = "document-pages";
+      if (file.fileRef) {
+        filePreview.dataset.fileRef = file.fileRef;
+        filePreview.dataset.fileName = file.fileName || "";
+        filePreview.classList.add("work-sample-has-file");
+      } else filePreview.textContent = "The attached file is missing its file reference.";
+      attachment.append(filePreview);
+    }
+    const images = Array.isArray(sample.images) ? sample.images.filter((image) => image?.fileRef) : [];
+    for (const image of images) {
+      const imagePreview = document.createElement("div");
+      imagePreview.className = "document-pages work-sample-image";
+      imagePreview.dataset.fileRef = image.fileRef;
+      imagePreview.dataset.fileName = image.fileName || "";
+      attachment.append(imagePreview);
+    }
+    if (!file?.fileRef && !images.length) {
+      attachment.textContent = file?.fileName ? "The attached file is missing its file reference." : "No file attached.";
       attachment.classList.add("work-sample-no-file");
     }
     card.append(attachment);
@@ -387,8 +400,11 @@ async function renderWorkSamples(portfolio) {
   for (const [index, sample] of samples.entries()) {
     const target = list.children[index].querySelector(".work-sample-attachment");
     const file = documentFile(sample.file);
-    if (!file?.fileRef) continue;
-    window.documentRenderer.render(file, target);
+    if (file?.fileRef) window.documentRenderer.render(file, target.querySelector(".work-sample-has-file"));
+    for (const image of sample.images || []) {
+      const imageTarget = [...target.querySelectorAll(".work-sample-image")].find((item) => item.dataset.fileRef === image.fileRef);
+      if (imageTarget) window.documentRenderer.render(image, imageTarget);
+    }
   }
 }
 
@@ -542,7 +558,7 @@ async function renderCareerSafe(portfolio) {
     if (metadata.length) {
       const meta = document.createElement("p");
       meta.className = "work-sample-meta";
-      meta.textContent = metadata.join(" Â· ");
+      meta.textContent = metadata.join(" · ");
       heading.append(meta);
     }
     card.append(heading);
@@ -655,7 +671,7 @@ async function renderSupportingAcademics(portfolio) {
     for (const [role, person] of checkoffs) {
       const line = document.createElement("p");
       line.className = "academic-checkoff-line";
-      line.textContent = [role, person.name, person.date].filter(Boolean).join(" Â· ");
+      line.textContent = [role, person.name, person.date].filter(Boolean).join(" · ");
       card.append(line);
     }
     cards.push(card);
@@ -737,7 +753,7 @@ function updateContentsPageNumbers() {
       }
       const lastPage = pageBySection.get(sheet.id) + pageCount - 1;
       pageNumber.textContent = pageCount > 1
-        ? `Pages ${pageBySection.get(sheet.id)}â€“${lastPage}`
+        ? `Pages ${pageBySection.get(sheet.id)}–${lastPage}`
         : `Page ${pageBySection.get(sheet.id)}`;
     }
   }
@@ -757,7 +773,7 @@ function updateContentsPageNumbers() {
   for (const item of document.querySelectorAll("#contents-list li")) {
     const target = item.dataset.target;
     const page = target ? pageBySection.get(target) : null;
-    item.querySelector(".page-number").textContent = page ? String(page) : "â€”";
+    item.querySelector(".page-number").textContent = page ? String(page) : "—";
   }
 }
 
@@ -770,9 +786,15 @@ backToTopButton.addEventListener("click", () => window.scrollTo({ top: 0, behavi
 document.getElementById("print-button").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   button.disabled = true;
-  button.textContent = "Preparingâ€¦";
+  button.textContent = "Preparing…";
   try {
     await window.documentRenderer.loadAll();
+    await Promise.all([
+      document.fonts?.ready || Promise.resolve(),
+      ...Array.from(document.images, (image) => image.decode().catch(() => {})),
+    ]);
+    // Let image and font metrics settle before measuring sheets for the TOC.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     updateContentsPageNumbers();
     const printed = await window.portfolioDesktop?.printPreview();
     if (printed === false) return;
