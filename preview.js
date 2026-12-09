@@ -777,6 +777,32 @@ function updateContentsPageNumbers() {
   }
 }
 
+window.preparePrintPageMarkers = () => {
+  const markers = {};
+  for (const sheet of document.querySelectorAll(".sheet:not(.hidden)")) {
+    const markerText = `ECTS_PORTFOLIO_PAGE_${sheet.id.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}`;
+    const marker = document.createElement("span");
+    marker.className = "print-section-marker";
+    marker.setAttribute("aria-hidden", "true");
+    marker.textContent = markerText;
+    sheet.prepend(marker);
+    markers[sheet.id] = markerText;
+  }
+  return markers;
+};
+
+window.applyPrintedPageNumbers = (pageBySection) => {
+  for (const item of document.querySelectorAll("#contents-list li")) {
+    const page = pageBySection[item.dataset.target];
+    if (page) item.querySelector(".page-number").textContent = String(page);
+  }
+  document.querySelectorAll(".print-section-marker").forEach((marker) => marker.remove());
+};
+
+window.removePrintPageMarkers = () => {
+  document.querySelectorAll(".print-section-marker").forEach((marker) => marker.remove());
+};
+
 const backToTopButton = document.getElementById("back-to-top");
 window.addEventListener("scroll", () => {
   backToTopButton.classList.toggle("visible", window.scrollY > 300);

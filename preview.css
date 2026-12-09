@@ -176,3 +176,6 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}.toolbar{position:sticky;top
 .profile-photo{display:block;width:100%;height:100%;object-fit:cover;object-position:center top;border:0;border-radius:50%;transform-origin:center}
 @media(max-width:650px){.intro{grid-template-columns:70px 1fr}.profile-photo-frame{width:70px;height:70px}}
 @media print{.intro{grid-template-columns:150px 1fr}.profile-photo-frame{width:150px;height:150px;border-radius:50%}.profile-photo{border-radius:50%}}
+
+@media screen{.print-section-marker{display:none}}
+@media print{.sheet{position:relative}.print-section-marker{position:absolute;top:0;left:0;color:#fff;font:1px/1px Arial,sans-serif;opacity:0;white-space:nowrap;pointer-events:none}}

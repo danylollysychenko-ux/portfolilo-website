@@ -23,6 +23,43 @@ const uploadsPath = () => path.join(dataDirectory(), "files");
 const MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024;
 const PDF_MARGIN_INCHES = 0.75;
 const previewWindowsByOwner = new Map();
+let pdfjsPromise;
+
+async function findPrintedSectionPages(pdf, markers) {
+  pdfjsPromise ||= import("pdfjs-dist/legacy/build/pdf.mjs");
+  const pdfjs = await pdfjsPromise;
+  const document = await pdfjs.getDocument({
+    data: new Uint8Array(pdf),
+    useSystemFonts: true,
+    isEvalSupported: false,
+  }).promise;
+  const pageBySection = {};
+  const pendingMarkers = new Map(
+    Object.entries(markers).map(([section, marker]) => [
+      section,
+      marker.replace(/\s+/g, "").toUpperCase(),
+    ]),
+  );
+  try {
+    for (let pageNumber = 1; pageNumber <= document.numPages && pendingMarkers.size; pageNumber++) {
+      const page = await document.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const pageText = content.items
+        .map((item) => item.str || "")
+        .join("")
+        .replace(/\s+/g, "")
+        .toUpperCase();
+      for (const [section, marker] of pendingMarkers) {
+        if (!pageText.includes(marker)) continue;
+        pageBySection[section] = pageNumber;
+        pendingMarkers.delete(section);
+      }
+    }
+  } finally {
+    await document.destroy();
+  }
+  return pageBySection;
+}
 
 function crc32(buffer) {
   let crc = 0xffffffff;
@@ -204,6 +241,7 @@ async function createWindow() {
     height: 960,
     minWidth: 900,
     minHeight: 650,
+    icon: path.join(__dirname, "assets", "app-icon.ico"),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -380,14 +418,34 @@ app.whenReady().then(() => {
       document.fonts?.ready || Promise.resolve(),
       ...Array.from(document.images, (image) => image.decode().catch(() => {})),
     ])`);
-    const pdf = await contents.printToPDF({
+    const printOptions = {
       printBackground: true,
       displayHeaderFooter: true,
       headerTemplate: "<div></div>",
       footerTemplate: `<div style="width:100%;margin:0 .8in;color:#657482;font:8px Arial,sans-serif;text-align:right;"><span class="pageNumber"></span></div>`,
       pageSize: "Letter",
       margins: { top: 0.2, right: 0, bottom: 0.2, left: 0 },
-    });
+    };
+    let sectionPages = {};
+    const markers = await contents.executeJavaScript(
+      "window.preparePrintPageMarkers?.() || {}",
+    );
+    const draftPdf = await contents.printToPDF(printOptions);
+    try {
+      sectionPages = await findPrintedSectionPages(draftPdf, markers);
+    } catch (error) {
+      console.warn("Could not read printed page positions; using preview estimates.", error);
+    }
+    try {
+      if (Object.keys(sectionPages).length)
+        await contents.executeJavaScript(
+          `window.applyPrintedPageNumbers?.(${JSON.stringify(sectionPages)})`,
+        );
+      else await contents.executeJavaScript("window.removePrintPageMarkers?.()");
+    } catch {
+      await contents.executeJavaScript("window.removePrintPageMarkers?.()");
+    }
+    const pdf = await contents.printToPDF(printOptions);
     const previewName = contents
       .getTitle()
       .replace(/\s*\|\s*About Me$/i, "")

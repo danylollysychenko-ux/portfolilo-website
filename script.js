@@ -1,4 +1,53 @@
 const KEY = "ects-career-portfolio-v2";
+const APPEARANCE_KEY = "ects-career-portfolio-appearance";
+const EDITOR_SCALE_KEY = "ects-career-portfolio-editor-scale";
+const AUTO_SAVE_KEY = "ects-career-portfolio-auto-save";
+let autoSaveEnabled = localStorage.getItem(AUTO_SAVE_KEY) !== "false";
+let autoSaveTimer = null;
+let hasUnsavedChanges = false;
+let editRevision = 0;
+function setEditorScale(value) {
+  const scale = Math.min(115, Math.max(90, Number(value) || 100));
+  document.documentElement.style.setProperty("--editor-scale", String(scale / 100));
+  document.querySelectorAll(".editor-size-slider").forEach((slider) => {
+    slider.value = String(scale);
+  });
+  document.querySelectorAll(".editor-size-value").forEach((output) => {
+    output.value = `${scale}%`;
+    output.textContent = `${scale}%`;
+  });
+  localStorage.setItem(EDITOR_SCALE_KEY, String(scale));
+}
+function setAppearance(mode) {
+  const appearance = mode === "dark" ? "dark" : "light";
+  document.documentElement.dataset.colorMode = appearance;
+  localStorage.setItem(APPEARANCE_KEY, appearance);
+  document.querySelectorAll(".appearance-switch:not(.auto-save-switch)").forEach((input) => {
+    input.checked = appearance === "dark";
+    input.setAttribute("aria-checked", String(input.checked));
+  });
+}
+function scheduleAutoSave() {
+  clearTimeout(autoSaveTimer);
+  if (autoSaveEnabled) {
+    autoSaveTimer = setTimeout(() => {
+      if (hasUnsavedChanges) save(true, true);
+    }, 700);
+  }
+}
+function setAutoSave(enabled) {
+  autoSaveEnabled = Boolean(enabled);
+  localStorage.setItem(AUTO_SAVE_KEY, String(autoSaveEnabled));
+  document.querySelectorAll(".auto-save-switch").forEach((input) => {
+    input.checked = autoSaveEnabled;
+    input.setAttribute("aria-checked", String(autoSaveEnabled));
+  });
+  document.querySelectorAll(".auto-save-state").forEach((label) => {
+    label.textContent = autoSaveEnabled ? "On" : "Off";
+  });
+  if (autoSaveEnabled && hasUnsavedChanges) scheduleAutoSave();
+  else clearTimeout(autoSaveTimer);
+}
 const navItems = [
   ["about", "About Me"],
   ["checklist", "Portfolio Checklist"],
@@ -614,19 +663,39 @@ function normalizePortfolioDates(value) {
 function loadState() {
   return addCompatibilityAliases(ensurePortableShape(defaultState()));
 }
-function save(silent = false) {
+function save(silent = false, force = false) {
+  if (silent && !force) {
+    editRevision += 1;
+    hasUnsavedChanges = true;
+    updateSaveStatus();
+    if ($("#section-nav")) renderNav();
+    if ($("#progress-label")) updateProgress();
+    scheduleAutoSave();
+    return;
+  }
+  clearTimeout(autoSaveTimer);
   try {
+    const savedRevision = editRevision;
     state.metadata.updatedAt = new Date().toISOString();
     const store = portfolioStore();
     if (store) {
       store
         .saveCurrent(state)
+        .then(() => {
+          if (savedRevision === editRevision) {
+            hasUnsavedChanges = false;
+            toast("Saved");
+          }
+          updateSaveStatus();
+        })
         .catch(() => toast("Unable to save the local portfolio file."));
+    } else {
+      hasUnsavedChanges = false;
+      toast("Saved");
     }
     updateSaveStatus();
     if ($("#section-nav")) renderNav();
     if ($("#progress-label")) updateProgress();
-    if (!silent) toast("Portfolio saved on this device.");
   } catch {
     toast("Unable to save the portfolio.");
   }
@@ -634,7 +703,9 @@ function save(silent = false) {
 function updateSaveStatus() {
   const el = $("#save-status");
   if (el)
-    el.textContent = state.metadata.updatedAt
+    el.textContent = hasUnsavedChanges
+      ? "Unsaved changes"
+      : state.metadata.updatedAt
       ? "Saved " +
         new Date(state.metadata.updatedAt).toLocaleTimeString([], {
           hour: "numeric",
@@ -2151,6 +2222,16 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-action]");
   if (!a) return;
   const action = a.dataset.action;
+  if (action === "settings-menu") {
+    const settings = a.closest(".appearance-settings");
+    const menu = settings.querySelector(".appearance-menu");
+    const opening = menu.classList.contains("hidden");
+    document.querySelectorAll(".appearance-menu").forEach((item) => item.classList.add("hidden"));
+    document.querySelectorAll('[data-action="settings-menu"]').forEach((button) => button.setAttribute("aria-expanded", "false"));
+    menu.classList.toggle("hidden", !opening);
+    a.setAttribute("aria-expanded", String(opening));
+    return;
+  }
   if (action === "start") start();
   if (action === "home") {
     e.preventDefault();
@@ -2171,7 +2252,25 @@ document.addEventListener("click", (e) => {
   }
   if (action === "reset") reset();
 });
+document.addEventListener("change", (event) => {
+  if (event.target.matches(".appearance-switch:not(.auto-save-switch)"))
+    setAppearance(event.target.checked ? "dark" : "light");
+  if (event.target.matches(".auto-save-switch"))
+    setAutoSave(event.target.checked);
+});
+document.addEventListener("input", (event) => {
+  if (event.target.matches(".editor-size-slider"))
+    setEditorScale(event.target.value);
+});
+document.addEventListener("click", (event) => {
+  if (event.target.closest(".appearance-settings")) return;
+  document.querySelectorAll(".appearance-menu").forEach((menu) => menu.classList.add("hidden"));
+  document.querySelectorAll('[data-action="settings-menu"]').forEach((button) => button.setAttribute("aria-expanded", "false"));
+});
 populatePrograms();
+setAppearance(localStorage.getItem(APPEARANCE_KEY));
+setEditorScale(localStorage.getItem(EDITOR_SCALE_KEY));
+setAutoSave(autoSaveEnabled);
 $("#setup-form").onsubmit = (e) => {
   e.preventDefault();
   state.student.name = $("#setup-name").value.trim();

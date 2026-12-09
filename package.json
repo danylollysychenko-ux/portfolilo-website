@@ -19,6 +19,7 @@
     "productName": "ECTS Career Portfolio",
     "artifactName": "ECTS-Career-Portfolio-${version}-portable.${ext}",
     "win": {
+      "icon": "assets/app-icon.ico",
       "signExecutable": false
     },
     "msi": {
@@ -38,6 +39,9 @@
       "export-final.js",
       "main.cjs",
       "preload.cjs",
+      "assets/app-icon.ico",
+      "assets/app-icon.png",
+      "assets/app-icon.svg",
         "examples/showcase.ects-portfolio",
       "package.json"
     ]

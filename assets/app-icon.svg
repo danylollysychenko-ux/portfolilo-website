@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="folder" x1=".12" y1=".15" x2=".86" y2=".9">
+      <stop stop-color="#2789df"/>
+      <stop offset="1" stop-color="#1265bd"/>
+    </linearGradient>
+    <linearGradient id="folderShade" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#174ea9"/>
+      <stop offset="1" stop-color="#0c3476"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#ffd230"/>
+      <stop offset="1" stop-color="#ffad08"/>
+    </linearGradient>
+    <linearGradient id="bookSide" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#ffc529"/>
+      <stop offset="1" stop-color="#e9940c"/>
+    </linearGradient>
+    <linearGradient id="capLeft" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#2588dc"/>
+      <stop offset="1" stop-color="#1767bd"/>
+    </linearGradient>
+    <linearGradient id="capRight" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#174da5"/>
+      <stop offset="1" stop-color="#0d367d"/>
+    </linearGradient>
+  </defs>
+  <!-- Portfolio body -->
+  <path d="M171 425a48 48 0 0 1 48-48h159l57 73h371a48 48 0 0 1 48 48v394H171Z" fill="url(#folderShade)"/>
+  <path d="M332 441h478a44 44 0 0 1 44 44v346H332Z" fill="#15539d" opacity=".62"/>
+  <!-- Diploma and books -->
+  <rect x="385" y="317" width="254" height="95" rx="22" fill="url(#bookSide)"/>
+  <path d="M385 339q0-22 22-22h159v95q0 22-22 22H407q-22 0-22-22Z" fill="url(#gold)"/>
+  <path d="M405 340h138" stroke="#ffe178" stroke-width="12" stroke-linecap="round"/>
+  <rect x="311" y="422" width="270" height="83" rx="20" fill="url(#bookSide)"/>
+  <path d="M311 442q0-20 20-20h181v63q0 20-20 20H331q-20 0-20-20Z" fill="url(#gold)"/>
+  <path d="M330 442h153" stroke="#ffe178" stroke-width="11" stroke-linecap="round"/>
+  <rect x="600" y="422" width="154" height="83" rx="20" fill="url(#bookSide)"/>
+  <path d="M600 442q0-20 20-20h114v63q0 20-20 20h-94q-20 0-20-20Z" fill="url(#gold)"/>
+  <path d="M620 442h94" stroke="#ffe178" stroke-width="11" stroke-linecap="round"/>
+  <rect x="599" y="317" width="115" height="95" rx="20" fill="#058e83"/>
+  <rect x="670" y="422" width="139" height="115" rx="20" fill="#05a9bd"/>
+  <!-- Open portfolio folder in front -->
+  <path d="M171 700q10-45 57-45h287q39 0 61-30l44-59q18-23 47-23h191q45 0 45 46l-36 249q-7 50-58 50H221q-70 0-50-72Z" fill="#123d7a"/>
+  <path d="M178 715q12-41 53-41h291q40 0 63-31l42-57q17-23 46-23h179q42 0 42 42l-38 250q-7 46-53 46H224q-65 0-47-66Z" fill="url(#folder)" stroke="#4da5ed" stroke-width="13"/>
+  <!-- Graduation cap -->
+  <path d="M385 238h254v86q0 35-32 35H417q-32 0-32-35Z" fill="url(#capLeft)"/>
+  <path d="M512 238h127v86q0 35-32 35H512Z" fill="#173f77" opacity=".9"/>
+  <path d="m385 246 127 54 127-54v77q-48 0-112 48-10 8-19 0-64-48-123-48Z" fill="url(#gold)"/>
+  <path d="m512 300 127-54v77q-59 0-112 48-8 6-15 1Z" fill="#efa30c"/>
+  <path d="M386 264q63 6 126 61 63-55 126-61v56q0 33-32 33H418q-32 0-32-33Z" fill="url(#capLeft)"/>
+  <path d="M512 325q63-55 126-61v56q0 33-32 33H512Z" fill="#19447d"/>
+  <path d="M512 190 738 105l226 91-226 91Z" fill="url(#capRight)"/>
+  <path d="m286 196 226-91v182Z" fill="url(#capLeft)"/>
+  <path d="m286 196 226 90 226-90" fill="none" stroke="#1d74c2" stroke-width="3" opacity=".45"/>
+  <ellipse cx="512" cy="191" rx="24" ry="14" fill="#164178"/>
+  <path d="M536 191 687 216v77" fill="none" stroke="#ffca22" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="687" cy="302" r="17" fill="#ffca22"/>
+  <path d="m675 318 24 0 17 51q-29 17-58 0Z" fill="#ffbf18"/>
+  <!-- Sparkles -->
+  <path d="m776 454 8 17 18 8-18 8-8 18-8-18-18-8 18-8Z" fill="#ffca22"/>
+  <path d="m256 648 7 15 15 7-15 7-7 15-7-15-15-7 15-7Z" fill="#ffca22"/>
+  <path d="m269 759 8 17 18 8-18 8-8 18-8-18-18-8 18-8Z" fill="#ffca22"/>
+</svg>
