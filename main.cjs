@@ -248,8 +248,8 @@ async function createWindow() {
       preload: path.join(__dirname, "preload.cjs"),
     },
   });
-  window.webContents.on("console-message", (_, level, message) => {
-    if (level >= 1) console.error("[Renderer]", message);
+  window.webContents.on("console-message", (details) => {
+    if (details.level !== "debug") console.error("[Renderer]", details.message);
   });
   window.webContents.on("render-process-gone", (_, details) => {
     console.error("[Renderer] Render process gone:", details.reason);
