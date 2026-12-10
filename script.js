@@ -859,6 +859,11 @@ function render() {
   );
   $("#editor").innerHTML = views[current]();
   if (current === "about") {
+    const skills = $('#editor [data-bind="aboutMe.skills"]');
+    const skillsNote = document.createElement("small");
+    skillsNote.textContent = "Separate each skill with a comma.";
+    skills.insertAdjacentElement("afterend", skillsNote);
+
     const interests = $('#editor [data-bind="aboutMe.interests"]');
     const note = document.createElement("small");
     note.textContent = "Separate each interest with a comma.";
@@ -2218,18 +2223,42 @@ progress = function () {
   return Math.round((checks.filter(Boolean).length / checks.length) * 100);
 };
 addPortableBindings();
+document.querySelectorAll(".appearance-menu").forEach((menu) => {
+  const closeButton = document.createElement("button");
+  closeButton.className = "settings-close";
+  closeButton.type = "button";
+  closeButton.dataset.action = "settings-close";
+  closeButton.setAttribute("aria-label", "Close settings");
+  closeButton.title = "Close settings";
+  closeButton.textContent = "×";
+  menu.prepend(closeButton);
+});
+document.querySelectorAll(".appearance-switch:not(.auto-save-switch)").forEach((input) => {
+  input.addEventListener("change", () => setAppearance(input.checked ? "dark" : "light"));
+});
+document.querySelectorAll(".auto-save-switch").forEach((input) => {
+  input.addEventListener("change", () => setAutoSave(input.checked));
+});
+document.querySelectorAll(".editor-size-slider").forEach((slider) => {
+  slider.addEventListener("input", () => setEditorScale(slider.value));
+});
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-action]");
   if (!a) return;
   const action = a.dataset.action;
   if (action === "settings-menu") {
-    const settings = a.closest(".appearance-settings");
-    const menu = settings.querySelector(".appearance-menu");
+    const menu = a.closest(".appearance-settings")?.querySelector(".appearance-menu");
+    if (!menu) return;
     const opening = menu.classList.contains("hidden");
     document.querySelectorAll(".appearance-menu").forEach((item) => item.classList.add("hidden"));
     document.querySelectorAll('[data-action="settings-menu"]').forEach((button) => button.setAttribute("aria-expanded", "false"));
     menu.classList.toggle("hidden", !opening);
     a.setAttribute("aria-expanded", String(opening));
+    return;
+  }
+  if (action === "settings-close") {
+    document.querySelectorAll(".appearance-menu").forEach((menu) => menu.classList.add("hidden"));
+    document.querySelectorAll('[data-action="settings-menu"]').forEach((button) => button.setAttribute("aria-expanded", "false"));
     return;
   }
   if (action === "start") start();
@@ -2252,19 +2281,16 @@ document.addEventListener("click", (e) => {
   }
   if (action === "reset") reset();
 });
-document.addEventListener("change", (event) => {
-  if (event.target.matches(".appearance-switch:not(.auto-save-switch)"))
-    setAppearance(event.target.checked ? "dark" : "light");
-  if (event.target.matches(".auto-save-switch"))
-    setAutoSave(event.target.checked);
-});
-document.addEventListener("input", (event) => {
-  if (event.target.matches(".editor-size-slider"))
-    setEditorScale(event.target.value);
-});
 document.addEventListener("click", (event) => {
   if (event.target.closest(".appearance-settings")) return;
   document.querySelectorAll(".appearance-menu").forEach((menu) => menu.classList.add("hidden"));
+  document.querySelectorAll('[data-action="settings-menu"]').forEach((button) => button.setAttribute("aria-expanded", "false"));
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  const openMenu = document.querySelector(".appearance-menu:not(.hidden)");
+  if (!openMenu) return;
+  openMenu.classList.add("hidden");
   document.querySelectorAll('[data-action="settings-menu"]').forEach((button) => button.setAttribute("aria-expanded", "false"));
 });
 populatePrograms();
