@@ -72,3 +72,8 @@ html[data-color-mode="dark"] .quality-ready{color:#9ee2c1}
 html[data-color-mode="dark"] .modal{background:#111c24}
 html[data-color-mode="dark"] .toast{background:#294b5b;color:#f4f8fa;border:1px solid #557383}
 @media(max-width:850px){.site-header .appearance-settings{margin-left:auto}.app-header-inner{gap:10px}.header-actions{gap:7px}}
+.setup-page .site-header{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.setup-page .step-label{display:inline-flex;justify-self:center;align-items:center;background:#e8f1ef;color:var(--navy);padding:8px 15px;border-radius:999px;font-size:14px;font-weight:700;letter-spacing:.08em;white-space:nowrap}
+.setup-page .appearance-settings{justify-self:end}
+@media(max-width:520px){.setup-page .step-label{display:inline-flex;font-size:11px;padding:7px 9px;letter-spacing:.05em}.setup-page .site-header{grid-template-columns:1fr auto 1fr}}
+html[data-color-mode="dark"] .setup-page .step-label{background:#294b5b;color:#f4f8fa;border:1px solid #557383}
