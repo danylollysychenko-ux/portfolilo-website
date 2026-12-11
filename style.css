@@ -31,6 +31,7 @@
 .auto-save-control{margin-top:13px;padding-top:12px;border-top:1px solid var(--line)}
 #editor{zoom:var(--editor-scale,1)}
 .mode-switch{display:flex;align-items:center;gap:9px;margin:0;font-size:12px;font-weight:600;cursor:pointer}
+.fullscreen-control{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .appearance-switch{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
 .switch-track{width:42px;height:24px;display:inline-flex;align-items:center;padding:3px;border-radius:20px;background:#8c9aa2;transition:background .2s}
 .switch-track i{width:18px;height:18px;background:#fff;border-radius:50%;box-shadow:0 1px 3px #0004;transition:transform .2s}
@@ -77,3 +78,9 @@ html[data-color-mode="dark"] .toast{background:#294b5b;color:#f4f8fa;border:1px 
 .setup-page .appearance-settings{justify-self:end}
 @media(max-width:520px){.setup-page .step-label{display:inline-flex;font-size:11px;padding:7px 9px;letter-spacing:.05em}.setup-page .site-header{grid-template-columns:1fr auto 1fr}}
 html[data-color-mode="dark"] .setup-page .step-label{background:#294b5b;color:#f4f8fa;border:1px solid #557383}
+/* Keep secondary text readable on the intentionally light portfolio preview. */
+html[data-color-mode="dark"] .sheet-footer,html[data-color-mode="dark"] .preview-meta,html[data-color-mode="dark"] .preview-footer{color:#586a75}
+html[data-color-mode="dark"] .sheet-footer{border-color:#c7d1d5}
+html[data-color-mode="dark"] .preview-meta,html[data-color-mode="dark"] .preview-footer{border-color:#c7d1d5}
+@media(min-width:851px){html[data-app-fullscreen="true"] .container{width:min(1400px,calc(100% - 80px))}html[data-app-fullscreen="true"] .app-layout{grid-template-columns:270px minmax(0,1fr);gap:clamp(48px,4vw,72px)}html[data-app-fullscreen="true"] .editor{width:100%;max-width:1100px;justify-self:center}}
+@media(min-width:1100px){html[data-app-fullscreen="true"] .setup-page .container{width:min(1600px,calc(100% - 120px))}html[data-app-fullscreen="true"] .setup-main{min-height:calc(100vh - 88px);grid-template-columns:minmax(0,1fr) minmax(540px,560px);gap:clamp(90px,5vw,140px);align-items:center;padding:clamp(44px,7vh,88px) 0}html[data-app-fullscreen="true"] .setup-intro h1{max-width:1000px;font-size:clamp(68px,3.2vw,76px);margin-bottom:30px}html[data-app-fullscreen="true"] .setup-intro .eyebrow{font-size:13px;margin-bottom:24px}html[data-app-fullscreen="true"] .setup-intro p:not(.eyebrow){max-width:520px;font-size:18px;line-height:1.6}html[data-app-fullscreen="true"] .setup-card{padding:46px 50px}html[data-app-fullscreen="true"] .setup-card h2{font-size:24px}html[data-app-fullscreen="true"] .setup-card h2+p{font-size:15px}html[data-app-fullscreen="true"] #setup-form label{font-size:14px}html[data-app-fullscreen="true"] #setup-form .form-note{font-size:13px}html[data-app-fullscreen="true"] #setup-form .button{padding:14px 18px;font-size:15px}}

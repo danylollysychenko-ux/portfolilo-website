@@ -1,6 +1,11 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("portfolioDesktop", {
+  setFullscreen: (enabled) =>
+    ipcRenderer.invoke("window:set-fullscreen", enabled),
+  isFullscreen: () => ipcRenderer.invoke("window:is-fullscreen"),
+  onFullscreenChanged: (callback) =>
+    ipcRenderer.on("window:fullscreen-changed", (_, enabled) => callback(enabled)),
   loadCurrent: () => ipcRenderer.invoke("portfolio:load-current"),
   saveCurrent: (portfolio) =>
     ipcRenderer.invoke("portfolio:save-current", portfolio),

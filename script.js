@@ -22,7 +22,7 @@ function setAppearance(mode) {
   const appearance = mode === "dark" ? "dark" : "light";
   document.documentElement.dataset.colorMode = appearance;
   localStorage.setItem(APPEARANCE_KEY, appearance);
-  document.querySelectorAll(".appearance-switch:not(.auto-save-switch)").forEach((input) => {
+  document.querySelectorAll(".appearance-switch:not(.auto-save-switch):not(.fullscreen-switch)").forEach((input) => {
     input.checked = appearance === "dark";
     input.setAttribute("aria-checked", String(input.checked));
   });
@@ -181,7 +181,7 @@ const defaultState = () => ({
     firstName: "",
     lastName: "",
     displayName: "",
-    graduationYear: "2026",
+    graduationYear: "2027",
     profileImage: null,
     profileImagePosition: { x: 50, y: 50 },
   },
@@ -457,7 +457,7 @@ function migrateLegacy(saved) {
   if (saved.student) {
     const portfolio = defaultState();
     portfolio.student.displayName = saved.student.name || "";
-    portfolio.student.graduationYear = saved.student.year || "2026";
+    portfolio.student.graduationYear = saved.student.year || "2027";
     portfolio.aboutMe.careerGoal = saved.student.goal || "";
     portfolio.aboutMe.biography = saved.student.bio || "";
     portfolio.aboutMe.skills = splitList(saved.student.skills);
@@ -991,7 +991,7 @@ function aboutView() {
       "About me",
       "Introduce the person behind the work. This page becomes the opening of your portfolio.",
     ) +
-    `<section class="section-card"><div class="field-grid"><label class="field-label">First name<input data-bind="student.firstName" value="${esc(s.firstName)}" placeholder="First name"></label><label class="field-label">Last name<input data-bind="student.lastName" value="${esc(s.lastName)}" placeholder="Last name"></label><label class="field-label">Program<input data-bind="program.name" value="${esc(state.program.customNameEntered ? state.program.name || "" : "")}" placeholder="Type your program"></label><label class="field-label">Graduation year<select data-bind="student.graduationYear"><option ${s.graduationYear === "2026" ? "selected" : ""}>2026</option><option ${s.graduationYear === "2027" ? "selected" : ""}>2027</option><option ${s.graduationYear === "2028" ? "selected" : ""}>2028</option><option ${s.graduationYear === "2029" ? "selected" : ""}>2029</option></select></label><label class="field-label">Career goal<input data-bind="aboutMe.careerGoal" value="${esc(state.aboutMe.careerGoal)}" placeholder="e.g. Software developer"></label><label class="field-label field-full">Short biography<textarea data-bind="aboutMe.biography" placeholder="Write a short introduction about yourself, your interests, and what you hope to do after graduation.">${esc(state.aboutMe.biography)}</textarea></label><label class="field-label">Skills<textarea data-bind="aboutMe.skills" placeholder="Java, problem solving, communication...">${esc(skillNames(state.aboutMe.skills).join(", "))}</textarea></label><label class="field-label">Interests<textarea data-bind="aboutMe.interests" placeholder="What do you enjoy learning or doing?">${esc(state.aboutMe.interests.join(", "))}</textarea></label><label class="field-label field-full">Additional information<textarea data-bind="aboutMe.additionalInformation" placeholder="Anything else you want a reviewer to know.">${esc(state.aboutMe.additionalInformation)}</textarea></label></div></section><section class="section-card"><h2>Profile image</h2><p>Optional. Keep Portfolio Preview open while adjusting the crop; the profile image updates there as you move the sliders.</p>${fileUpload("profile", "Choose image", "student.image")}<div class="profile-position-controls"><div class="profile-position-preview"><img id="profile-position-image" alt="Profile picture crop preview"><span id="profile-position-empty">Upload a profile image to adjust its position.</span></div><div><label class="field-label">Horizontal position<input type="range" min="0" max="100" value="${Number(state.student.profileImagePosition?.x ?? 50)}" data-profile-position="x"><small>Move the image left or right.</small></label><label class="field-label">Vertical position<input type="range" min="0" max="100" value="${Number(state.student.profileImagePosition?.y ?? 50)}" data-profile-position="y"><small>Move the image up or down.</small></label></div></div></section>`
+    `<section class="section-card"><div class="field-grid"><label class="field-label">First name<input data-bind="student.firstName" value="${esc(s.firstName)}" placeholder="First name"></label><label class="field-label">Last name<input data-bind="student.lastName" value="${esc(s.lastName)}" placeholder="Last name"></label><label class="field-label">Program<input data-bind="program.name" value="${esc(state.program.customNameEntered ? state.program.name || "" : "")}" placeholder="Type your program"></label><label class="field-label">Graduation year<select data-bind="student.graduationYear"><option ${s.graduationYear === "2027" ? "selected" : ""}>2027</option><option ${s.graduationYear === "2028" ? "selected" : ""}>2028</option><option ${s.graduationYear === "2029" ? "selected" : ""}>2029</option></select></label><label class="field-label">Career goal<input data-bind="aboutMe.careerGoal" value="${esc(state.aboutMe.careerGoal)}" placeholder="e.g. Software developer"></label><label class="field-label field-full">Short biography<textarea data-bind="aboutMe.biography" placeholder="Write a short introduction about yourself, your interests, and what you hope to do after graduation.">${esc(state.aboutMe.biography)}</textarea></label><label class="field-label">Skills<textarea data-bind="aboutMe.skills" placeholder="Java, problem solving, communication...">${esc(skillNames(state.aboutMe.skills).join(", "))}</textarea></label><label class="field-label">Interests<textarea data-bind="aboutMe.interests" placeholder="What do you enjoy learning or doing?">${esc(state.aboutMe.interests.join(", "))}</textarea></label><label class="field-label field-full">Additional information<textarea data-bind="aboutMe.additionalInformation" placeholder="Anything else you want a reviewer to know.">${esc(state.aboutMe.additionalInformation)}</textarea></label></div></section><section class="section-card"><h2>Profile image</h2><p>Optional. Keep Portfolio Preview open while adjusting the crop; the profile image updates there as you move the sliders.</p>${fileUpload("profile", "Choose image", "student.image")}<div class="profile-position-controls"><div class="profile-position-preview"><img id="profile-position-image" alt="Profile picture crop preview"><span id="profile-position-empty">Upload a profile image to adjust its position.</span></div><div><label class="field-label">Horizontal position<input type="range" min="0" max="100" value="${Number(state.student.profileImagePosition?.x ?? 50)}" data-profile-position="x"><small>Move the image left or right.</small></label><label class="field-label">Vertical position<input type="range" min="0" max="100" value="${Number(state.student.profileImagePosition?.y ?? 50)}" data-profile-position="y"><small>Move the image up or down.</small></label></div></div></section>`
   );
 }
 function portfolioChecklistItems() {
@@ -2232,8 +2232,43 @@ document.querySelectorAll(".appearance-menu").forEach((menu) => {
   closeButton.title = "Close settings";
   closeButton.textContent = "×";
   menu.prepend(closeButton);
+  const fullscreenControl = document.createElement("label");
+  fullscreenControl.className = "mode-switch fullscreen-control";
+  const fullscreenLabel = document.createElement("span");
+  fullscreenLabel.textContent = "Fullscreen";
+  const fullscreenSwitch = document.createElement("input");
+  fullscreenSwitch.className = "appearance-switch fullscreen-switch";
+  fullscreenSwitch.type = "checkbox";
+  fullscreenSwitch.setAttribute("role", "switch");
+  fullscreenSwitch.setAttribute("aria-label", "Fullscreen mode");
+  fullscreenSwitch.setAttribute("aria-checked", "false");
+  const fullscreenTrack = document.createElement("span");
+  fullscreenTrack.className = "switch-track";
+  fullscreenTrack.innerHTML = "<i></i>";
+  fullscreenControl.append(fullscreenLabel, fullscreenSwitch, fullscreenTrack);
+  menu.querySelector(".mode-switch")?.after(fullscreenControl);
 });
-document.querySelectorAll(".appearance-switch:not(.auto-save-switch)").forEach((input) => {
+function syncFullscreenSwitches(enabled) {
+  document.documentElement.dataset.appFullscreen = String(Boolean(enabled));
+  document.querySelectorAll(".fullscreen-switch").forEach((input) => {
+    input.checked = Boolean(enabled);
+    input.setAttribute("aria-checked", String(Boolean(enabled)));
+  });
+}
+window.portfolioDesktop?.onFullscreenChanged?.(syncFullscreenSwitches);
+window.portfolioDesktop?.isFullscreen?.().then(syncFullscreenSwitches).catch(() => {});
+document.querySelectorAll(".fullscreen-switch").forEach((input) => {
+  input.addEventListener("change", async () => {
+    try {
+      const enabled = await window.portfolioDesktop?.setFullscreen(input.checked);
+      syncFullscreenSwitches(Boolean(enabled));
+    } catch {
+      syncFullscreenSwitches(false);
+      toast("Fullscreen mode could not be changed.");
+    }
+  });
+});
+document.querySelectorAll(".appearance-switch:not(.auto-save-switch):not(.fullscreen-switch)").forEach((input) => {
   input.addEventListener("change", () => setAppearance(input.checked ? "dark" : "light"));
 });
 document.querySelectorAll(".auto-save-switch").forEach((input) => {
@@ -2264,6 +2299,13 @@ document.addEventListener("click", (e) => {
   if (action === "start") start();
   if (action === "home") {
     e.preventDefault();
+    if (
+      !confirm(
+        hasUnsavedChanges
+          ? "You have unsaved changes. Do you want to leave this portfolio without saving?"
+          : "Do you want to leave this portfolio and return to the home screen?",
+      )
+    ) return;
     show("landing");
     closeMenu();
   }

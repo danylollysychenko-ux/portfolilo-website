@@ -239,6 +239,7 @@ async function createWindow() {
   const window = new BrowserWindow({
     width: 1440,
     height: 960,
+    fullscreen: false,
     minWidth: 900,
     minHeight: 650,
     icon: path.join(__dirname, "assets", "app-icon.ico"),
@@ -254,6 +255,13 @@ async function createWindow() {
   window.webContents.on("render-process-gone", (_, details) => {
     console.error("[Renderer] Render process gone:", details.reason);
   });
+  const syncFullscreenState = (enabled = window.isFullScreen()) => {
+    if (!window.webContents.isDestroyed())
+      window.webContents.send("window:fullscreen-changed", Boolean(enabled));
+  };
+  window.on("enter-full-screen", () => syncFullscreenState(true));
+  window.on("leave-full-screen", () => syncFullscreenState(false));
+  window.webContents.on("did-finish-load", () => syncFullscreenState());
   window.loadFile(path.join(__dirname, "index 1.html"));
 }
 
@@ -301,6 +309,15 @@ app.whenReady().then(() => {
       throw new Error("The saved portfolio could not be read.");
     }
   });
+  ipcMain.handle("window:set-fullscreen", (event, enabled) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (!window || window.isDestroyed()) return false;
+    window.setFullScreen(Boolean(enabled));
+    return Boolean(enabled);
+  });
+  ipcMain.handle("window:is-fullscreen", (event) =>
+    BrowserWindow.fromWebContents(event.sender)?.isFullScreen() ?? false,
+  );
   ipcMain.handle("portfolio:save-current", async (_, portfolio) =>
     writePortfolio(portfolio),
   );
