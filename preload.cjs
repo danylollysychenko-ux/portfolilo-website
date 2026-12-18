@@ -32,4 +32,13 @@ contextBridge.exposeInMainWorld("portfolioDesktop", {
   printPreview: () => ipcRenderer.invoke("portfolio:print-preview"),
   importArchive: () => ipcRenderer.invoke("portfolio:import-archive"),
   loadExample: () => ipcRenderer.invoke("portfolio:load-example"),
+  loadUserProfile: () => ipcRenderer.invoke("profile:load"),
+  saveUserProfile: (profile) => ipcRenderer.invoke("profile:save", profile),
+  confirmUnsavedChanges: () => ipcRenderer.invoke("portfolio:confirm-unsaved"),
+  onDocumentCommand: (callback) =>
+    ipcRenderer.on("portfolio:document-command", (_, command) => callback(command)),
+  onCloseRequested: (callback) =>
+    ipcRenderer.on("portfolio:close-requested", () => callback()),
+  resolveCloseRequest: (allow) =>
+    ipcRenderer.send("portfolio:resolve-close", Boolean(allow)),
 });

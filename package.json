@@ -5,10 +5,10 @@
   "author": "ECTS",
   "main": "main.cjs",
   "scripts": {
-    "start": "electron .",
-    "build": "electron-builder --win portable",
-    "build:msi": "electron-builder --win msi",
-    "package": "npm run build"
+    "start": "node start-electron.cjs",
+    "build": "electron-builder --win nsis",
+    "build:msix": "electron-builder --win appx",
+    "package": "npm run build:msix"
   },
   "devDependencies": {
     "electron-builder": "^26.0.12",
@@ -17,13 +17,15 @@
   "build": {
     "appId": "org.ects.careerportfolio",
     "productName": "ECTS Career Portfolio",
-    "artifactName": "ECTS-Career-Portfolio-${version}-portable.${ext}",
+    "artifactName": "ECTS-Career-Portfolio-${version}.${ext}",
     "win": {
-      "icon": "assets/app-icon.ico",
-      "signExecutable": false
+      "icon": "assets/app-icon.ico"
     },
-    "msi": {
-      "artifactName": "ECTS-Career-Portfolio-${version}-setup.${ext}"
+    "appx": {
+      "identityName": "ECTSCMP.ECTSPortfolioBuilderv1",
+      "publisher": "CN=29ADE6A3-BD1B-4473-A4F7-030B27C2C665",
+      "publisherDisplayName": "ECTS CMP",
+      "applicationId": "ECTSCareerPortfolio"
     },
     "files": [
       "index 1.html",
@@ -42,7 +44,7 @@
       "assets/app-icon.ico",
       "assets/app-icon.png",
       "assets/app-icon.svg",
-        "examples/showcase.ects-portfolio",
+      "examples/showcase.ects-portfolio",
       "package.json"
     ]
   },

@@ -11,11 +11,14 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 HERE = Path(__file__).resolve().parent
-PROJECT_ROOT = HERE.parents[1]
 PROFILE_REF = "11111111-2222-4333-8444-555555555555"
 REPORT_REF = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+RESUME_REF = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"
+COVER_LETTER_REF = "cccccccc-dddd-4eee-8fff-000000000000"
 PROFILE_PATH = "images/demo-profile.png"
 REPORT_PATH = "projects/climate-data-report.pdf"
+RESUME_PATH = "documents/demo-resume-1.pdf"
+COVER_LETTER_PATH = "documents/demo-cover-letter-1.pdf"
 FIXED_ZIP_TIME = (2020, 1, 1, 0, 0, 0)
 
 
@@ -136,15 +139,91 @@ def make_demo_report() -> bytes:
     return bytes(pdf)
 
 
+def make_demo_document(title: str, lines: list[str]) -> bytes:
+    commands = [
+        "0.95 0.97 0.96 rg 0 0 612 792 re f\n",
+        "0.08 0.36 0.31 rg 0 692 612 100 re f\n",
+        pdf_text(46, 748, 11, "ECTS CAREER PORTFOLIO  /  FICTIONAL EXAMPLE", "1 1 1"),
+        pdf_text(46, 710, 23, title, "1 1 1"),
+        pdf_text(46, 657, 14, "DEMO ONLY - NOT A REAL PERSON OR APPLICATION", "0.08 0.36 0.31"),
+    ]
+    y = 615
+    for line in lines:
+        commands.append(pdf_text(46, y, 11, line))
+        y -= 25
+    commands.extend([
+        "0.08 0.36 0.31 rg 0 0 612 72 re f\n",
+        pdf_text(46, 39, 10, "FICTIONAL SAMPLE - EDUCATIONAL EXAMPLE ONLY - DO NOT SUBMIT", "1 1 1"),
+    ])
+    stream = "".join(commands).encode("ascii")
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+        b"<< /Length " + str(len(stream)).encode("ascii") + b" >>\nstream\n" + stream + b"endstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    pdf = bytearray(b"%PDF-1.4\n%Demo\n")
+    offsets = [0]
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(pdf))
+        pdf.extend(f"{number} 0 obj\n".encode("ascii"))
+        pdf.extend(body + b"\nendobj\n")
+    xref_offset = len(pdf)
+    pdf.extend(f"xref\n0 {len(offsets)}\n0000000000 65535 f \n".encode("ascii"))
+    for offset in offsets[1:]:
+        pdf.extend(f"{offset:010d} 00000 n \n".encode("ascii"))
+    pdf.extend(f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n".encode("ascii"))
+    return bytes(pdf)
+
+
 def demo_file(file_ref: str, file_name: str, file_type: str) -> dict:
     return {"fileRef": file_ref, "fileName": file_name, "fileType": file_type, "uploadedAt": "2025-06-01"}
 
 
 def main() -> None:
-    with (PROJECT_ROOT / "portfolio.json").open(encoding="utf-8") as source:
+    with (HERE / "showcase.json").open(encoding="utf-8") as source:
         portfolio = copy.deepcopy(json.load(source))
     profile_bytes = make_demo_avatar()
     report_bytes = make_demo_report()
+    demo_profiles = [
+        ("Jordan Rivera", "Computer Programming (CMP)", "Web Developer", "HTML, CSS, JavaScript, accessibility", "Neighborhood Events Website"),
+        ("Casey Morgan", "Health Assistant (HEA)", "Healthcare Support Professional", "communication, organization, health education", "Community Wellness Resource Sheet"),
+        ("Taylor Bennett", "Culinary, Baking & Pastry Arts (CUA)", "Pastry Assistant", "recipe planning, food safety, time management", "Seasonal Bakery Menu"),
+        ("Avery Brooks", "Graphic Media & Design (GRA)", "Graphic Designer", "typography, layout, illustration", "Community Festival Identity"),
+        ("Riley Chen", "Automotive Technology (AUT)", "Automotive Technician", "vehicle systems, inspection, documentation", "Pre-Trip Inspection Checklist"),
+    ]
+    document_entries = []
+    for index, (name, program_name, goal, skills, project) in enumerate(demo_profiles):
+        suffix = index + 1
+        resume_ref = RESUME_REF if index == 0 else f"dddddddd-eeee-4fff-8000-{suffix:012d}"
+        cover_ref = COVER_LETTER_REF if index == 0 else f"eeeeeeee-ffff-4000-8000-{suffix:012d}"
+        resume_name = f"demo-resume-{suffix}.pdf"
+        cover_name = f"demo-cover-letter-{suffix}.pdf"
+        resume_path = f"documents/{resume_name}"
+        cover_path = f"documents/{cover_name}"
+        resume_bytes = make_demo_document("Fictional Resume Example", [
+            f"Name: {name} (invented demo identity)",
+            f"Program: {program_name}",
+            f"Career interest: {goal}",
+            f"Example skills: {skills}",
+            f"Class project: {project} (fictional)",
+            "Experience and contact details intentionally omitted.",
+        ])
+        cover_bytes = make_demo_document("Fictional Cover Letter Example", [
+            f"To: Example Employer (fictional)",
+            f"From: {name} (invented demo identity)",
+            f"Program: {program_name}",
+            f"I am exploring a career as a {goal}.",
+            f"A class example called {project} helped me practice {skills}.",
+            "This sample shows structure only; it is not an application.",
+        ])
+        document_entries.extend([
+            (resume_ref, resume_name, resume_path, resume_bytes),
+            (cover_ref, cover_name, cover_path, cover_bytes),
+        ])
+    resume_bytes = document_entries[0][3]
+    cover_letter_bytes = document_entries[1][3]
     (HERE / "assets").mkdir(parents=True, exist_ok=True)
     (HERE / "assets" / "demo-profile.png").write_bytes(profile_bytes)
     (HERE / "assets" / "climate-data-report.pdf").write_bytes(report_bytes)
@@ -186,8 +265,8 @@ def main() -> None:
         "additionalInformation": None,
     }
     portfolio["hiringDocuments"] = {
-        "coverLetter": {"id": "demo-cover-letter", "title": "Cover Letter", "description": None, "uploadedAt": None, "file": None},
-        "resume": {"id": "demo-resume", "title": "Resume", "description": None, "uploadedAt": None, "file": None, "attachments": []},
+        "coverLetter": {"id": "demo-cover-letter", "title": "Cover Letter - Fictional Example", "description": "Fictional document for educational demonstration only. Not a real application.", "uploadedAt": "2025-06-01", "file": demo_file(COVER_LETTER_REF, "demo-cover-letter-1.pdf", "application/pdf")},
+        "resume": {"id": "demo-resume", "title": "Resume - Fictional Example", "description": "Fictional document for educational demonstration only. Not a real resume.", "uploadedAt": "2025-06-01", "file": demo_file(RESUME_REF, "demo-resume-1.pdf", "application/pdf"), "attachments": []},
         "standardApplication": {"id": "demo-application", "title": "Standard Application", "description": None, "uploadedAt": None, "file": None},
     }
     portfolio["workSamples"] = [
@@ -298,6 +377,20 @@ def main() -> None:
             "sizeBytes": len(report_bytes),
             "public": True,
         },
+        *[
+            {
+                "id": reference,
+                "fileRef": reference,
+                "path": archive_path,
+                "fileName": file_name,
+                "mediaType": "application/pdf",
+                "description": "Fictional resume or cover letter example. DEMO ONLY; not a real document or application.",
+                "tags": ["demo", "fictional", "educational-example"],
+                "sizeBytes": len(data),
+                "public": True,
+            }
+            for reference, file_name, archive_path, data in document_entries
+        ],
     ]
 
     portfolio_json = (json.dumps(portfolio, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
@@ -306,10 +399,14 @@ def main() -> None:
         "format": "ects-portfolio",
         "version": 1,
         "portfolioFile": "portfolio.json",
-        "files": [PROFILE_PATH, REPORT_PATH],
+        "files": [PROFILE_PATH, REPORT_PATH] + [entry[2] for entry in document_entries],
         "relationships": [
             {"fileRef": PROFILE_REF, "fileName": "demo-profile.png", "fileType": "image/png", "path": PROFILE_PATH},
             {"fileRef": REPORT_REF, "fileName": "climate-data-report.pdf", "fileType": "application/pdf", "path": REPORT_PATH},
+            *[
+                {"fileRef": reference, "fileName": file_name, "fileType": "application/pdf", "path": archive_path}
+                for reference, file_name, archive_path, _ in document_entries
+            ],
         ],
     }
     archive_path = HERE / "showcase.ects-portfolio"
@@ -319,6 +416,7 @@ def main() -> None:
             ("portfolio.json", portfolio_json),
             (PROFILE_PATH, profile_bytes),
             (REPORT_PATH, report_bytes),
+            *[(archive_path, data) for _, _, archive_path, data in document_entries],
         ]
         for name, data in entries:
             info = ZipInfo(name, FIXED_ZIP_TIME)

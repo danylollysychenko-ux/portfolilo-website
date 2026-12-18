@@ -4,8 +4,10 @@ const EDITOR_SCALE_KEY = "ects-career-portfolio-editor-scale";
 const AUTO_SAVE_KEY = "ects-career-portfolio-auto-save";
 let autoSaveEnabled = localStorage.getItem(AUTO_SAVE_KEY) !== "false";
 let autoSaveTimer = null;
-let hasUnsavedChanges = false;
-let editRevision = 0;
+let profileSaveTimer = null;
+let isDirty = false;
+let lastSavedSnapshot = "";
+let userProfile = null;
 function setEditorScale(value) {
   const scale = Math.min(115, Math.max(90, Number(value) || 100));
   document.documentElement.style.setProperty("--editor-scale", String(scale / 100));
@@ -29,11 +31,8 @@ function setAppearance(mode) {
 }
 function scheduleAutoSave() {
   clearTimeout(autoSaveTimer);
-  if (autoSaveEnabled) {
-    autoSaveTimer = setTimeout(() => {
-      if (hasUnsavedChanges) save(true, true);
-    }, 700);
-  }
+  if (autoSaveEnabled && isDirty)
+    autoSaveTimer = setTimeout(() => save(), 1500);
 }
 function setAutoSave(enabled) {
   autoSaveEnabled = Boolean(enabled);
@@ -45,7 +44,7 @@ function setAutoSave(enabled) {
   document.querySelectorAll(".auto-save-state").forEach((label) => {
     label.textContent = autoSaveEnabled ? "On" : "Off";
   });
-  if (autoSaveEnabled && hasUnsavedChanges) scheduleAutoSave();
+  if (autoSaveEnabled && isDirty) scheduleAutoSave();
   else clearTimeout(autoSaveTimer);
 }
 const navItems = [
@@ -157,6 +156,28 @@ const PROGRAMS = [
     "https://www.ects.org/programs/sports-therapy-exercise-science/",
   ],
 ];
+const PROGRAM_STARTER_GOALS = {
+  amt: "advanced manufacturing technician",
+  ads: "art and design professional",
+  aur: "automotive body repair technician",
+  aut: "automotive technician",
+  cmn: "computer networking technician",
+  programming: "computer programmer",
+  cnt: "construction trades professional",
+  cos: "cosmetologist",
+  cua: "culinary or pastry professional",
+  dde: "drafting and design technician",
+  ece: "early childhood education professional",
+  eet: "electrical engineering technician",
+  eps: "emergency and protective services professional",
+  fmt: "facility maintenance technician",
+  gra: "graphic media and design professional",
+  hea: "health assistant",
+  heo: "heavy equipment technician",
+  thm: "hospitality and tourism professional",
+  mtf: "metal fabrication technician",
+  sts: "sports therapy and exercise science professional",
+};
 const id = (prefix) =>
   `${prefix}-${crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random().toString(16).slice(2)}`;
 const documentValue = (title = "") => ({
@@ -185,7 +206,12 @@ const defaultState = () => ({
     profileImage: null,
     profileImagePosition: { x: 50, y: 50 },
   },
-  program: { id: "", name: "", school: "ECTS" },
+  program: {
+    id: "programming",
+    name: "Computer Programming (CMP)",
+    school: "ECTS",
+    website: "https://www.ects.org/programs/computer-programming/",
+  },
   theme: "ects-professional",
   aboutMe: {
     careerGoal: "",
@@ -254,6 +280,7 @@ const defaultState = () => ({
 let state = loadState();
 let current = "about";
 let profilePreviewCache = null;
+lastSavedSnapshot = snapshotDocument(state);
 const $ = (s) => document.querySelector(s);
 const esc = (s) =>
   String(s || "").replace(
@@ -663,47 +690,70 @@ function normalizePortfolioDates(value) {
 function loadState() {
   return addCompatibilityAliases(ensurePortableShape(defaultState()));
 }
-function save(silent = false, force = false) {
-  if (silent && !force) {
-    editRevision += 1;
-    hasUnsavedChanges = true;
+function snapshotDocument(portfolio) {
+  const snapshot = JSON.parse(JSON.stringify(portfolio));
+  if (snapshot.metadata) delete snapshot.metadata.updatedAt;
+  if (snapshot.settings) delete snapshot.settings.theme;
+  const documents = snapshot.supportingAcademics?.documents;
+  if (documents) {
+    for (const [key, document] of Object.entries(documents)) {
+      if (!document?.description && !document?.fileName && !document?.fileRef && !document?.file?.fileRef && !document?.file?.fileName)
+        delete documents[key];
+    }
+  }
+  return JSON.stringify(snapshot);
+}
+function updateDirtyState() {
+  isDirty = snapshotDocument(state) !== lastSavedSnapshot;
+  updateSaveStatus();
+  if (isDirty) scheduleAutoSave();
+  else clearTimeout(autoSaveTimer);
+}
+function markDirty() {
+  updateDirtyState();
+  if ($("#section-nav")) renderNav();
+  if ($("#progress-label")) updateProgress();
+}
+function resetDirtyState() {
+  clearTimeout(autoSaveTimer);
+  isDirty = false;
+  lastSavedSnapshot = snapshotDocument(state);
+  updateSaveStatus();
+}
+async function save(silent = false, force = false) {
+  if (silent) {
+    markDirty();
+    return true;
+  }
+  if (!isDirty && !force) {
     updateSaveStatus();
-    if ($("#section-nav")) renderNav();
-    if ($("#progress-label")) updateProgress();
-    scheduleAutoSave();
-    return;
+    return true;
   }
   clearTimeout(autoSaveTimer);
   try {
-    const savedRevision = editRevision;
-    state.metadata.updatedAt = new Date().toISOString();
+    const savedAt = new Date().toISOString();
+    state.metadata.updatedAt = savedAt;
+    const payload = JSON.parse(JSON.stringify(state));
+    const savedSnapshot = snapshotDocument(payload);
     const store = portfolioStore();
-    if (store) {
-      store
-        .saveCurrent(state)
-        .then(() => {
-          if (savedRevision === editRevision) {
-            hasUnsavedChanges = false;
-            toast("Saved");
-          }
-          updateSaveStatus();
-        })
-        .catch(() => toast("Unable to save the local portfolio file."));
-    } else {
-      hasUnsavedChanges = false;
-      toast("Saved");
-    }
+    if (store) await store.saveCurrent(payload);
+    lastSavedSnapshot = savedSnapshot;
+    updateDirtyState();
+    toast("Saved");
+    return !isDirty;
+  } catch {
     updateSaveStatus();
+    toast("Unable to save the portfolio.");
+    return false;
+  } finally {
     if ($("#section-nav")) renderNav();
     if ($("#progress-label")) updateProgress();
-  } catch {
-    toast("Unable to save the portfolio.");
   }
 }
 function updateSaveStatus() {
   const el = $("#save-status");
   if (el)
-    el.textContent = hasUnsavedChanges
+    el.textContent = isDirty
       ? "Unsaved changes"
       : state.metadata.updatedAt
       ? "Saved " +
@@ -726,6 +776,11 @@ function show(id) {
   );
 }
 function start() {
+  $("#setup-name").value = userProfile?.student?.displayName || state.student.displayName || "";
+  $("#setup-year").value = String(userProfile?.student?.graduationYear || state.student.graduationYear || "2027");
+  populatePrograms();
+  if (PROGRAMS.some(([programId]) => programId === userProfile?.program?.id))
+    $("#setup-program").value = userProfile.program.id;
   show("setup");
   $("#setup-name").focus();
 }
@@ -991,7 +1046,7 @@ function aboutView() {
       "About me",
       "Introduce the person behind the work. This page becomes the opening of your portfolio.",
     ) +
-    `<section class="section-card"><div class="field-grid"><label class="field-label">First name<input data-bind="student.firstName" value="${esc(s.firstName)}" placeholder="First name"></label><label class="field-label">Last name<input data-bind="student.lastName" value="${esc(s.lastName)}" placeholder="Last name"></label><label class="field-label">Program<input data-bind="program.name" value="${esc(state.program.customNameEntered ? state.program.name || "" : "")}" placeholder="Type your program"></label><label class="field-label">Graduation year<select data-bind="student.graduationYear"><option ${s.graduationYear === "2027" ? "selected" : ""}>2027</option><option ${s.graduationYear === "2028" ? "selected" : ""}>2028</option><option ${s.graduationYear === "2029" ? "selected" : ""}>2029</option></select></label><label class="field-label">Career goal<input data-bind="aboutMe.careerGoal" value="${esc(state.aboutMe.careerGoal)}" placeholder="e.g. Software developer"></label><label class="field-label field-full">Short biography<textarea data-bind="aboutMe.biography" placeholder="Write a short introduction about yourself, your interests, and what you hope to do after graduation.">${esc(state.aboutMe.biography)}</textarea></label><label class="field-label">Skills<textarea data-bind="aboutMe.skills" placeholder="Java, problem solving, communication...">${esc(skillNames(state.aboutMe.skills).join(", "))}</textarea></label><label class="field-label">Interests<textarea data-bind="aboutMe.interests" placeholder="What do you enjoy learning or doing?">${esc(state.aboutMe.interests.join(", "))}</textarea></label><label class="field-label field-full">Additional information<textarea data-bind="aboutMe.additionalInformation" placeholder="Anything else you want a reviewer to know.">${esc(state.aboutMe.additionalInformation)}</textarea></label></div></section><section class="section-card"><h2>Profile image</h2><p>Optional. Keep Portfolio Preview open while adjusting the crop; the profile image updates there as you move the sliders.</p>${fileUpload("profile", "Choose image", "student.image")}<div class="profile-position-controls"><div class="profile-position-preview"><img id="profile-position-image" alt="Profile picture crop preview"><span id="profile-position-empty">Upload a profile image to adjust its position.</span></div><div><label class="field-label">Horizontal position<input type="range" min="0" max="100" value="${Number(state.student.profileImagePosition?.x ?? 50)}" data-profile-position="x"><small>Move the image left or right.</small></label><label class="field-label">Vertical position<input type="range" min="0" max="100" value="${Number(state.student.profileImagePosition?.y ?? 50)}" data-profile-position="y"><small>Move the image up or down.</small></label></div></div></section>`
+    `<section class="section-card"><div class="field-grid"><label class="field-label">First name<input data-bind="student.firstName" value="${esc(s.firstName)}" placeholder="First name"></label><label class="field-label">Last name<input data-bind="student.lastName" value="${esc(s.lastName)}" placeholder="Last name"></label><label class="field-label">Program<input data-bind="program.name" value="${esc(state.program.name || "")}" placeholder="Type your program"></label><label class="field-label">Graduation year<select data-bind="student.graduationYear"><option ${s.graduationYear === "2027" ? "selected" : ""}>2027</option><option ${s.graduationYear === "2028" ? "selected" : ""}>2028</option><option ${s.graduationYear === "2029" ? "selected" : ""}>2029</option></select></label><label class="field-label">Career goal<input data-bind="aboutMe.careerGoal" value="${esc(state.aboutMe.careerGoal)}" placeholder="e.g. Software developer"></label><label class="field-label field-full">Short biography<textarea data-bind="aboutMe.biography" placeholder="Write a short introduction about yourself, your interests, and what you hope to do after graduation.">${esc(state.aboutMe.biography)}</textarea></label><label class="field-label">Skills<textarea data-bind="aboutMe.skills" placeholder="Java, problem solving, communication...">${esc(skillNames(state.aboutMe.skills).join(", "))}</textarea></label><label class="field-label">Interests<textarea data-bind="aboutMe.interests" placeholder="What do you enjoy learning or doing?">${esc(state.aboutMe.interests.join(", "))}</textarea></label><label class="field-label field-full">Additional information<textarea data-bind="aboutMe.additionalInformation" placeholder="Anything else you want a reviewer to know.">${esc(state.aboutMe.additionalInformation)}</textarea></label></div></section><section class="section-card"><h2>Profile image</h2><p>Optional. Keep Portfolio Preview open while adjusting the crop; the profile image updates there as you move the sliders.</p>${fileUpload("profile", "Choose image", "student.image")}<div class="profile-position-controls"><div class="profile-position-preview"><img id="profile-position-image" alt="Profile picture crop preview"><span id="profile-position-empty">Upload a profile image to adjust its position.</span></div><div><label class="field-label">Horizontal position<input type="range" min="0" max="100" value="${Number(state.student.profileImagePosition?.x ?? 50)}" data-profile-position="x"><small>Move the image left or right.</small></label><label class="field-label">Vertical position<input type="range" min="0" max="100" value="${Number(state.student.profileImagePosition?.y ?? 50)}" data-profile-position="y"><small>Move the image up or down.</small></label></div></div></section>`
   );
 }
 function portfolioChecklistItems() {
@@ -1352,7 +1407,9 @@ function bindEditor() {
     (el) =>
       (el.oninput = () => {
         const key = el.dataset.academicDescription;
-        state.supportingAcademics.documents[key].description = el.value;
+        const document = state.supportingAcademics.documents[key] || academicDocument(key, key);
+        state.supportingAcademics.documents[key] = document;
+        document.description = el.value;
         save(true);
       }),
   );
@@ -1416,7 +1473,7 @@ function bindEditor() {
     (el) =>
       (el.onclick = () => {
         state.custom.theme = el.dataset.theme;
-        save(true);
+        persistThemeSetting();
         render();
       }),
   );
@@ -1808,9 +1865,7 @@ function ensurePortableShape(portfolio) {
   return portfolio;
 }
 function academicDocument(key, title) {
-  return (
-    state.supportingAcademics.documents[key] ||
-    (state.supportingAcademics.documents[key] = {
+  return state.supportingAcademics.documents[key] || {
       id: id("academic"),
       title,
       description: "",
@@ -1819,8 +1874,7 @@ function academicDocument(key, title) {
       fileData: null,
       uploadedAt: null,
       publicationStatus: "published",
-    })
-  );
+    };
 }
 function academicUpload(key, title) {
   const item = academicDocument(key, title);
@@ -2136,27 +2190,139 @@ async function downloadBackup() {
     toast(error.message || "The portfolio file could not be saved.");
   }
 }
+function profileFromPortfolio(portfolio = state) {
+  return {
+    student: {
+      displayName: portfolio.student.displayName || "",
+      graduationYear: String(portfolio.student.graduationYear || ""),
+    },
+    program: { id: portfolio.program.id || "programming" },
+  };
+}
+function hasUserProfileDefaults(profile = userProfile) {
+  return Boolean(profile?.student?.displayName?.trim() && profile?.student?.graduationYear);
+}
+function applyUserProfile(portfolio, profile = userProfile) {
+  if (!profile) return;
+  const name = String(profile.student?.displayName || "").trim();
+  const parts = name.split(/\s+/).filter(Boolean);
+  portfolio.student.displayName = name;
+  portfolio.student.firstName = parts.shift() || "";
+  portfolio.student.lastName = parts.join(" ");
+  portfolio.student.graduationYear = String(profile.student?.graduationYear || "2027");
+  const selected = PROGRAMS.find(([programId]) => programId === profile.program?.id)
+    || PROGRAMS.find(([programId]) => programId === "programming");
+  portfolio.program.id = selected[0];
+  portfolio.program.name = selected[1];
+  portfolio.program.school = "ECTS";
+}
+async function persistUserProfile() {
+  if (!state.student.displayName?.trim()) return false;
+  userProfile = profileFromPortfolio();
+  try {
+    await portfolioStore()?.saveUserProfile?.(userProfile);
+    return true;
+  } catch {
+    toast("Student defaults could not be saved.");
+    return false;
+  }
+}
+function persistThemeSetting() {
+  if (isDirty) return;
+  const store = portfolioStore();
+  if (store?.saveCurrent)
+    void store.saveCurrent(JSON.parse(JSON.stringify(state))).catch(() => toast("The theme could not be saved."));
+}
+function scheduleProfileSave() {
+  clearTimeout(profileSaveTimer);
+  profileSaveTimer = setTimeout(() => {
+    profileSaveTimer = null;
+    void persistUserProfile();
+  }, 400);
+}
+async function confirmReplacement() {
+  if (isDirty) clearTimeout(autoSaveTimer);
+  const hasPendingProfileSave = profileSaveTimer !== null;
+  clearTimeout(profileSaveTimer);
+  profileSaveTimer = null;
+  if (hasPendingProfileSave) await persistUserProfile();
+  if (!isDirty) return true;
+  const store = portfolioStore();
+  if (!store?.confirmUnsavedChanges) {
+    const proceed = confirm("Save changes before continuing?");
+    if (!proceed && isDirty) scheduleAutoSave();
+    return proceed;
+  }
+  clearTimeout(autoSaveTimer);
+  const decision = await store.confirmUnsavedChanges();
+  if (decision === "discard") return true;
+  if (decision !== "save") {
+    scheduleAutoSave();
+    return false;
+  }
+  const name = "ects-career-portfolio-" + (state.student.displayName || "portfolio").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  try {
+    const archived = await store.exportArchive(state, name);
+    if (!archived) {
+      scheduleAutoSave();
+      return false;
+    }
+    const saved = await save();
+    if (!saved && isDirty) scheduleAutoSave();
+    return saved;
+  } catch (error) {
+    if (isDirty) scheduleAutoSave();
+    toast(error.message || "The portfolio could not be saved.");
+    return false;
+  }
+}
+async function replaceWithNewPortfolio() {
+  if (!(await confirmReplacement())) return false;
+  clearTimeout(autoSaveTimer);
+  clearTimeout(profileSaveTimer);
+  try {
+    await portfolioStore()?.clearCurrent?.();
+    state = addCompatibilityAliases(ensurePortableShape(defaultState()));
+    current = "about";
+    if (hasUserProfileDefaults()) {
+      applyUserProfile(state);
+      await save(false, true);
+      resetDirtyState();
+      startApp();
+    } else {
+      resetDirtyState();
+      populatePrograms();
+      start();
+    }
+    return true;
+  } catch (error) {
+    if (isDirty) scheduleAutoSave();
+    toast(error.message || "A new portfolio could not be created.");
+    return false;
+  }
+}
 async function loadBackup() {
   const store = portfolioStore();
   if (!store) {
     toast("Opening portfolio files is not available.");
     return;
   }
-  if (
-    (state.student.name || state.student.displayName) &&
-    !confirm(
-      "Open another portfolio and replace the one currently open? Any unsaved changes will be discarded.",
-    )
-  )
-    return;
+  if (!(await confirmReplacement())) return;
+  const wasDirty = isDirty;
+  clearTimeout(autoSaveTimer);
   try {
     const portfolio = await store.importArchive();
-    if (!portfolio) return;
+    if (!portfolio) {
+      if (wasDirty && isDirty) scheduleAutoSave();
+      return;
+    }
+    clearTimeout(autoSaveTimer);
     state = addCompatibilityAliases(ensurePortableShape(portfolio));
-    save(true);
+    resetDirtyState();
     startApp();
     toast("Portfolio opened successfully.");
   } catch (error) {
+    if (wasDirty && isDirty) scheduleAutoSave();
     toast(error.message || "That portfolio file could not be opened.");
   }
 }
@@ -2166,33 +2332,123 @@ async function loadDemoPortfolio() {
     toast("The fictional demo is available in the desktop app.");
     return;
   }
-  if (
-    (state.student.name || state.student.displayName) &&
-    !confirm("Load the fictional demo portfolio? This replaces the portfolio currently open on this device.")
-  ) return;
+  if (!(await confirmReplacement())) return;
   try {
     const portfolio = await store.loadExample();
     if (!portfolio) return;
+    clearTimeout(autoSaveTimer);
     state = addCompatibilityAliases(ensurePortableShape(portfolio));
-    save(true);
+    applyFictionalDemoVariation(state);
+    await save(false, true);
+    resetDirtyState();
     startApp();
-    toast("Fictional demo loaded. All sample people, projects, awards, and credentials are invented.");
+    toast("Fictional demo loaded. All people, projects, and documents are invented for educational examples only.");
   } catch (error) {
+    if (isDirty) scheduleAutoSave();
     toast(error.message || "The fictional demo could not be loaded.");
   }
 }
+
+function applyFictionalDemoVariation(portfolio) {
+  const variations = [
+    {
+      name: "Jordan Rivera", programId: "programming", programName: "Computer Programming (CMP)", goal: "Web Developer", skills: ["HTML", "CSS", "JavaScript", "Accessibility"], interests: ["Web design", "Digital art", "Community projects"],
+      bio: "Jordan is a fictional student interested in building clear, accessible websites for local organizations.",
+      projects: [["Neighborhood Events Website", "Designed a responsive events page with clear navigation and accessible color contrast.", "HTML, CSS, Accessibility"], ["Volunteer Signup Form", "Created a form prototype that organizes volunteer roles and validates required information.", "JavaScript, Forms, Problem solving"], ["Personal Portfolio Layout", "Built a multi-section portfolio concept and refined it after reviewing mobile layouts.", "HTML, CSS, Responsive design"]],
+      credential: "Accessible Web Design Badge (Demo Only)", award: "Community Website Concept Recognition (Demo)"
+    },
+    {
+      name: "Casey Morgan", programId: "hea", programName: "Health Assistant (HEA)", goal: "Healthcare Support Professional", skills: ["Communication", "Organization", "Health education", "Attention to detail"], interests: ["Community wellness", "Helping others", "Health education"],
+      bio: "Casey is a fictional Health Assistant student interested in making wellness information clear, welcoming, and easy to use.",
+      projects: [["Community Wellness Resource Sheet", "Organized fictional local wellness resources into a clear, easy-to-scan reference sheet.", "Health education, Research, Communication"], ["Clinic Visit Preparation Guide", "Created a general checklist concept to help visitors prepare questions for a healthcare appointment.", "Organization, Writing, Empathy"], ["Healthy Habits Awareness Poster", "Designed a fictional awareness poster with practical everyday wellness reminders.", "Visual communication, Health education, Design"]],
+      credential: "Community Wellness Education (Demo Only)", award: "Clear Health Information Recognition (Demo)"
+    },
+    {
+      name: "Taylor Bennett", programId: "cua", programName: "Culinary, Baking & Pastry Arts (CUA)", goal: "Pastry Assistant", skills: ["Recipe planning", "Food safety", "Time management", "Creativity"], interests: ["Baking", "Recipe development", "Food presentation"],
+      bio: "Taylor is a fictional Culinary, Baking & Pastry Arts student who enjoys recipe planning, careful preparation, and creative presentation.",
+      projects: [["Seasonal Bakery Menu", "Planned a fictional seasonal menu with balanced options and concise item descriptions.", "Menu planning, Writing, Creativity"], ["Recipe Scaling Worksheet", "Prepared a sample worksheet showing how ingredient quantities change between batch sizes.", "Measurement, Math, Organization"], ["Food Safety Preparation Checklist", "Created a general kitchen preparation checklist covering clean work areas and safe handling reminders.", "Food safety, Attention to detail, Time management"]],
+      credential: "Food Safety Basics (Demo Only)", award: "Creative Menu Planning Recognition (Demo)"
+    },
+    {
+      name: "Avery Brooks", programId: "gra", programName: "Graphic Media & Design (GRA)", goal: "Graphic Designer", skills: ["Typography", "Layout", "Illustration", "Visual communication"], interests: ["Branding", "Photography", "Print design"],
+      bio: "Avery is a fictional Graphic Media & Design student interested in using thoughtful visuals to make information memorable.",
+      projects: [["Community Festival Identity", "Developed a fictional visual identity concept with a coordinated color palette and event mark.", "Branding, Illustration, Visual communication"], ["Arts Showcase Poster", "Designed a sample poster layout that makes event details easy to find at a glance.", "Typography, Layout, Print design"], ["Local Cafe Packaging Concept", "Created a fictional packaging concept with consistent colors and readable product information.", "Graphic design, Typography, Packaging"]],
+      credential: "Visual Design Foundations (Demo Only)", award: "Community Event Design Recognition (Demo)"
+    },
+    {
+      name: "Riley Chen", programId: "aut", programName: "Automotive Technology (AUT)", goal: "Automotive Technician", skills: ["Vehicle systems", "Inspection", "Documentation", "Attention to detail"], interests: ["Automotive repair", "Engines", "Hands-on problem solving"],
+      bio: "Riley is a fictional Automotive Technology student interested in learning how vehicle systems work and how to document service clearly.",
+      projects: [["Pre-Trip Inspection Checklist", "Prepared a fictional checklist concept for recording common vehicle condition observations.", "Inspection, Documentation, Attention to detail"], ["Basic Maintenance Guide", "Organized general maintenance topics into a clear reference for a sample vehicle owner.", "Vehicle systems, Research, Communication"], ["Diagnostic Notes Exercise", "Practiced structuring fictional symptom notes and follow-up checks for a classroom scenario.", "Problem solving, Observation, Documentation"]],
+      credential: "Automotive Service Foundations (Demo Only)", award: "Thorough Inspection Notes Recognition (Demo)"
+    }
+  ];
+  const key = "ects-last-fictional-demo-variation";
+  let previous = -1;
+  try { previous = Number(localStorage.getItem(key)); } catch {}
+  const choices = variations.map((_, index) => index).filter((index) => index !== previous);
+  const selected = choices[Math.floor(Math.random() * choices.length)];
+  try { localStorage.setItem(key, String(selected)); } catch {}
+  const variation = variations[selected];
+  const [firstName, ...lastParts] = variation.name.split(" ");
+  portfolio.id = `portfolio-demo-${selected + 1}`;
+  portfolio.student.firstName = firstName;
+  portfolio.student.lastName = lastParts.join(" ");
+  portfolio.student.displayName = variation.name;
+  portfolio.program.id = variation.programId;
+  portfolio.program.name = variation.programName;
+  portfolio.program.school = "ECTS";
+  portfolio.program.customNameEntered = true;
+  const documentNumber = String(selected + 1).padStart(12, "0");
+  portfolio.hiringDocuments.coverLetter = {
+    ...portfolio.hiringDocuments.coverLetter,
+    title: "Cover Letter - Fictional Example",
+    description: "Fictional document for educational demonstration only. Not a real application.",
+    uploadedAt: "2025-06-01",
+    file: { fileRef: `eeeeeeee-ffff-4000-8000-${documentNumber}`, fileName: `demo-cover-letter-${selected + 1}.pdf`, fileType: "application/pdf", uploadedAt: "2025-06-01" }
+  };
+  portfolio.hiringDocuments.resume = {
+    ...portfolio.hiringDocuments.resume,
+    title: "Resume - Fictional Example",
+    description: "Fictional document for educational demonstration only. Not a real resume.",
+    uploadedAt: "2025-06-01",
+    file: { fileRef: `dddddddd-eeee-4fff-8000-${documentNumber}`, fileName: `demo-resume-${selected + 1}.pdf`, fileType: "application/pdf", uploadedAt: "2025-06-01" },
+    attachments: portfolio.hiringDocuments.resume?.attachments || []
+  };
+  portfolio.aboutMe.careerGoal = variation.goal;
+  portfolio.aboutMe.biography = `${variation.bio} This is fictional sample content for demonstration; replace it with your own information before sharing.`;
+  portfolio.aboutMe.skills = variation.skills.map((name, index) => ({ id: `demo-skill-${selected}-${index}`, name }));
+  portfolio.aboutMe.interests = variation.interests;
+  portfolio.workSamples = variation.projects.map(([title, description, skills], index) => ({
+    ...portfolio.workSamples[index],
+    id: `demo-work-${selected}-${index}`,
+    title: `${title} (Demo)`,
+    description: `Fictional example project. ${description}`,
+    skills,
+    file: null,
+    reflection: "Example reflection: planning the steps first made it easier to review and improve the result."
+  }));
+  portfolio.credentials[0].name = variation.credential;
+  portfolio.accomplishments.awards[0].title = variation.award;
+}
 function reset() {
-  if (
-    confirm("Close and clear the current portfolio and its local attachments?")
-  ) {
-    const store = portfolioStore();
-    if (store) store.clearCurrent();
+  void closePortfolio();
+}
+async function closePortfolio() {
+  if (!(await confirmReplacement())) return;
+  clearTimeout(autoSaveTimer);
+  try {
+    await portfolioStore()?.clearCurrent?.();
     state = addCompatibilityAliases(ensurePortableShape(defaultState()));
+    applyUserProfile(state);
+    current = "about";
+    resetDirtyState();
     show("landing");
     toast("Portfolio closed.");
+  } catch (error) {
+    if (isDirty) scheduleAutoSave();
+    toast(error.message || "The portfolio could not be closed.");
   }
 }
-state = ensurePortableShape(state);
 function checklistItemComplete(id) {
   return portfolioChecklistItems().find((item) => item.id === id)?.done || false;
 }
@@ -2296,12 +2552,12 @@ document.addEventListener("click", (e) => {
     document.querySelectorAll('[data-action="settings-menu"]').forEach((button) => button.setAttribute("aria-expanded", "false"));
     return;
   }
-  if (action === "start") start();
+  if (action === "start") void replaceWithNewPortfolio();
   if (action === "home") {
     e.preventDefault();
     if (
       !confirm(
-        hasUnsavedChanges
+        isDirty
           ? "You have unsaved changes. Do you want to leave this portfolio without saving?"
           : "Do you want to leave this portfolio and return to the home screen?",
       )
@@ -2339,7 +2595,7 @@ populatePrograms();
 setAppearance(localStorage.getItem(APPEARANCE_KEY));
 setEditorScale(localStorage.getItem(EDITOR_SCALE_KEY));
 setAutoSave(autoSaveEnabled);
-$("#setup-form").onsubmit = (e) => {
+$("#setup-form").onsubmit = async (e) => {
   e.preventDefault();
   state.student.name = $("#setup-name").value.trim();
   state.student.year = $("#setup-year").value;
@@ -2347,24 +2603,71 @@ $("#setup-form").onsubmit = (e) => {
   state.program.name =
     PROGRAMS.find(([id]) => id === state.program.id)?.[1] || "";
   syncProgram();
-  save(true);
+  const goalIsStarter = Object.values(PROGRAM_STARTER_GOALS).some(
+    (goal) => goal.toLowerCase() === state.aboutMe.careerGoal.trim().toLowerCase(),
+  );
+  if (!state.aboutMe.careerGoal.trim() || goalIsStarter) {
+    const goal = PROGRAM_STARTER_GOALS[state.program.id] || "professional in my chosen field";
+    state.aboutMe.careerGoal = goal.replace(/^./, (letter) => letter.toUpperCase());
+  }
+  if (!state.aboutMe.biography.trim() || state.aboutMe.biography.startsWith("Starter draft - personalize this before sharing:")) {
+    state.aboutMe.biography = `Starter draft - personalize this before sharing: I am a ${state.program.name} student graduating in ${state.student.graduationYear}. I am interested in becoming a ${PROGRAM_STARTER_GOALS[state.program.id] || "professional in my chosen field"} and developing skills related to this program.`;
+  }
+  await persistUserProfile();
+  await save(false, true);
+  resetDirtyState();
   startApp();
 };
-if (state.student.name) startApp();
-else show("landing");
-const store = portfolioStore();
-if (store) {
-  store
-    .loadCurrent()
-    .then((saved) => {
-      if (!saved) return;
+async function initializePortfolio() {
+  const store = portfolioStore();
+  if (!store) {
+    show("landing");
+    return;
+  }
+  try {
+    userProfile = await store.loadUserProfile?.() || null;
+    const saved = await store.loadCurrent();
+    if (saved) {
       state = addCompatibilityAliases(ensurePortableShape(saved));
-      save(true);
-      if (state.student.name) startApp();
-      else show("landing");
-    })
-    .catch(() => toast("Unable to load the saved portfolio from this device."));
+      resetDirtyState();
+      if (!userProfile && state.student.displayName) await persistUserProfile();
+      startApp();
+      return;
+    }
+    state = addCompatibilityAliases(ensurePortableShape(defaultState()));
+    if (hasUserProfileDefaults()) {
+      applyUserProfile(state);
+      resetDirtyState();
+      show("landing");
+    } else {
+      resetDirtyState();
+      populatePrograms();
+      start();
+    }
+  } catch (error) {
+    toast(error.message || "Unable to load the saved portfolio or student profile.");
+    show("landing");
+  }
 }
+void initializePortfolio();
+portfolioStore()?.onDocumentCommand?.((command) => {
+  if (command === "new") void replaceWithNewPortfolio();
+  else if (command === "open") void loadBackup();
+  else if (command === "save") void save();
+});
+portfolioStore()?.onCloseRequested?.(async () => {
+  let allowClose = false;
+  try {
+    allowClose = await confirmReplacement();
+  } catch {
+    allowClose = false;
+  }
+  if (allowClose) {
+    clearTimeout(autoSaveTimer);
+    clearTimeout(profileSaveTimer);
+  }
+  portfolioStore()?.resolveCloseRequest?.(allowClose);
+});
 
 document.addEventListener("input", (event) => {
   if (event.target.matches('[data-bind="program.name"]')) {
@@ -2373,4 +2676,6 @@ document.addEventListener("input", (event) => {
     const header = $("#header-program");
     if (header) header.textContent = event.target.value || "Program";
   }
+  if (event.target.matches('[data-bind="student.firstName"], [data-bind="student.lastName"], [data-bind="student.graduationYear"]'))
+    scheduleProfileSave();
 });

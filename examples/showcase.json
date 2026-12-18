@@ -57,17 +57,27 @@
   "hiringDocuments": {
     "coverLetter": {
       "id": "demo-cover-letter",
-      "title": "Cover Letter",
-      "description": null,
-      "uploadedAt": null,
-      "file": null
+      "title": "Cover Letter - Fictional Example",
+      "description": "Fictional document for educational demonstration only. Not a real application.",
+      "uploadedAt": "2025-06-01",
+      "file": {
+        "fileRef": "cccccccc-dddd-4eee-8fff-000000000000",
+        "fileName": "demo-cover-letter-1.pdf",
+        "fileType": "application/pdf",
+        "uploadedAt": "2025-06-01"
+      }
     },
     "resume": {
       "id": "demo-resume",
-      "title": "Resume",
-      "description": null,
-      "uploadedAt": null,
-      "file": null,
+      "title": "Resume - Fictional Example",
+      "description": "Fictional document for educational demonstration only. Not a real resume.",
+      "uploadedAt": "2025-06-01",
+      "file": {
+        "fileRef": "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff",
+        "fileName": "demo-resume-1.pdf",
+        "fileType": "application/pdf",
+        "uploadedAt": "2025-06-01"
+      },
       "attachments": []
     },
     "standardApplication": {
@@ -253,6 +263,156 @@
         "project"
       ],
       "sizeBytes": 2866,
+      "public": true
+    },
+    {
+      "id": "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff",
+      "fileRef": "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff",
+      "path": "documents/demo-resume-1.pdf",
+      "fileName": "demo-resume-1.pdf",
+      "mediaType": "application/pdf",
+      "description": "Fictional resume or cover letter example. DEMO ONLY; not a real document or application.",
+      "tags": [
+        "demo",
+        "fictional",
+        "educational-example"
+      ],
+      "sizeBytes": 1574,
+      "public": true
+    },
+    {
+      "id": "cccccccc-dddd-4eee-8fff-000000000000",
+      "fileRef": "cccccccc-dddd-4eee-8fff-000000000000",
+      "path": "documents/demo-cover-letter-1.pdf",
+      "fileName": "demo-cover-letter-1.pdf",
+      "mediaType": "application/pdf",
+      "description": "Fictional resume or cover letter example. DEMO ONLY; not a real document or application.",
+      "tags": [
+        "demo",
+        "fictional",
+        "educational-example"
+      ],
+      "sizeBytes": 1632,
+      "public": true
+    },
+    {
+      "id": "dddddddd-eeee-4fff-8000-000000000002",
+      "fileRef": "dddddddd-eeee-4fff-8000-000000000002",
+      "path": "documents/demo-resume-2.pdf",
+      "fileName": "demo-resume-2.pdf",
+      "mediaType": "application/pdf",
+      "description": "Fictional resume or cover letter example. DEMO ONLY; not a real document or application.",
+      "tags": [
+        "demo",
+        "fictional",
+        "educational-example"
+      ],
+      "sizeBytes": 1602,
+      "public": true
+    },
+    {
+      "id": "eeeeeeee-ffff-4000-8000-000000000002",
+      "fileRef": "eeeeeeee-ffff-4000-8000-000000000002",
+      "path": "documents/demo-cover-letter-2.pdf",
+      "fileName": "demo-cover-letter-2.pdf",
+      "mediaType": "application/pdf",
+      "description": "Fictional resume or cover letter example. DEMO ONLY; not a real document or application.",
+      "tags": [
+        "demo",
+        "fictional",
+        "educational-example"
+      ],
+      "sizeBytes": 1660,
+      "public": true
+    },
+    {
+      "id": "dddddddd-eeee-4fff-8000-000000000003",
+      "fileRef": "dddddddd-eeee-4fff-8000-000000000003",
+      "path": "documents/demo-resume-3.pdf",
+      "fileName": "demo-resume-3.pdf",
+      "mediaType": "application/pdf",
+      "description": "Fictional resume or cover letter example. DEMO ONLY; not a real document or application.",
+      "tags": [
+        "demo",
+        "fictional",
+        "educational-example"
+      ],
+      "sizeBytes": 1590,
+      "public": true
+    },
+    {
+      "id": "eeeeeeee-ffff-4000-8000-000000000003",
+      "fileRef": "eeeeeeee-ffff-4000-8000-000000000003",
+      "path": "documents/demo-cover-letter-3.pdf",
+      "fileName": "demo-cover-letter-3.pdf",
+      "mediaType": "application/pdf",
+      "description": "Fictional resume or cover letter example. DEMO ONLY; not a real document or application.",
+      "tags": [
+        "demo",
+        "fictional",
+        "educational-example"
+      ],
+      "sizeBytes": 1648,
+      "public": true
+    },
+    {
+      "id": "dddddddd-eeee-4fff-8000-000000000004",
+      "fileRef": "dddddddd-eeee-4fff-8000-000000000004",
+      "path": "documents/demo-resume-4.pdf",
+      "fileName": "demo-resume-4.pdf",
+      "mediaType": "application/pdf",
+      "description": "Fictional resume or cover letter example. DEMO ONLY; not a real document or application.",
+      "tags": [
+        "demo",
+        "fictional",
+        "educational-example"
+      ],
+      "sizeBytes": 1574,
+      "public": true
+    },
+    {
+      "id": "eeeeeeee-ffff-4000-8000-000000000004",
+      "fileRef": "eeeeeeee-ffff-4000-8000-000000000004",
+      "path": "documents/demo-cover-letter-4.pdf",
+      "fileName": "demo-cover-letter-4.pdf",
+      "mediaType": "application/pdf",
+      "description": "Fictional resume or cover letter example. DEMO ONLY; not a real document or application.",
+      "tags": [
+        "demo",
+        "fictional",
+        "educational-example"
+      ],
+      "sizeBytes": 1632,
+      "public": true
+    },
+    {
+      "id": "dddddddd-eeee-4fff-8000-000000000005",
+      "fileRef": "dddddddd-eeee-4fff-8000-000000000005",
+      "path": "documents/demo-resume-5.pdf",
+      "fileName": "demo-resume-5.pdf",
+      "mediaType": "application/pdf",
+      "description": "Fictional resume or cover letter example. DEMO ONLY; not a real document or application.",
+      "tags": [
+        "demo",
+        "fictional",
+        "educational-example"
+      ],
+      "sizeBytes": 1588,
+      "public": true
+    },
+    {
+      "id": "eeeeeeee-ffff-4000-8000-000000000005",
+      "fileRef": "eeeeeeee-ffff-4000-8000-000000000005",
+      "path": "documents/demo-cover-letter-5.pdf",
+      "fileName": "demo-cover-letter-5.pdf",
+      "mediaType": "application/pdf",
+      "description": "Fictional resume or cover letter example. DEMO ONLY; not a real document or application.",
+      "tags": [
+        "demo",
+        "fictional",
+        "educational-example"
+      ],
+      "sizeBytes": 1646,
       "public": true
     }
   ]

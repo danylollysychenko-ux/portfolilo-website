@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, protocol, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, shell } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const zlib = require("node:zlib");
@@ -20,9 +20,14 @@ protocol.registerSchemesAsPrivileged([
 const dataDirectory = () => path.join(app.getPath("userData"), "portfolio");
 const portfolioPath = () => path.join(dataDirectory(), "portfolio.json");
 const uploadsPath = () => path.join(dataDirectory(), "files");
+const userSettingsPath = () => path.join(app.getPath("userData"), "settings.json");
 const MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024;
 const PDF_MARGIN_INCHES = 0.75;
 const previewWindowsByOwner = new Map();
+const mainWindows = new Set();
+const closePending = new WeakSet();
+const closeApproved = new WeakSet();
+let isQuitting = false;
 let pdfjsPromise;
 
 async function findPrintedSectionPages(pdf, markers) {
@@ -249,6 +254,22 @@ async function createWindow() {
       preload: path.join(__dirname, "preload.cjs"),
     },
   });
+  mainWindows.add(window);
+  window.on("close", (event) => {
+    if (closeApproved.has(window)) {
+      closeApproved.delete(window);
+      return;
+    }
+    if (window.webContents.isDestroyed() || window.webContents.isLoadingMainFrame()) {
+      closeApproved.add(window);
+      return;
+    }
+    event.preventDefault();
+    if (closePending.has(window)) return;
+    closePending.add(window);
+    window.webContents.send("portfolio:close-requested");
+  });
+  window.on("closed", () => mainWindows.delete(window));
   window.webContents.on("console-message", (details) => {
     if (details.level !== "debug") console.error("[Renderer]", details.message);
   });
@@ -266,6 +287,25 @@ async function createWindow() {
 }
 
 app.whenReady().then(() => {
+  const sendDocumentCommand = (command) => {
+    const window = BrowserWindow.getFocusedWindow() || [...mainWindows][0];
+    if (!window || window.isDestroyed()) return;
+    window.webContents.send("portfolio:document-command", command);
+  };
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {
+      label: "File",
+      submenu: [
+        { label: "New Portfolio", accelerator: "CmdOrCtrl+N", click: () => sendDocumentCommand("new") },
+        { label: "Open Portfolio...", accelerator: "CmdOrCtrl+O", click: () => sendDocumentCommand("open") },
+        { label: "Save", accelerator: "CmdOrCtrl+S", click: () => sendDocumentCommand("save") },
+        { type: "separator" },
+        { role: "quit" },
+      ],
+    },
+    { role: "editMenu" },
+    { role: "viewMenu" },
+  ]));
   protocol.handle("ects", async (request) => {
     try {
       const url = new URL(request.url);
@@ -308,6 +348,62 @@ app.whenReady().then(() => {
       if (error.code === "ENOENT") return null;
       throw new Error("The saved portfolio could not be read.");
     }
+  });
+  ipcMain.handle("profile:load", async () => {
+    try {
+      const saved = JSON.parse(await fs.readFile(userSettingsPath(), "utf8"));
+      const student = saved?.student || {};
+      const program = saved?.program || {};
+      return {
+        student: {
+          displayName: typeof student.displayName === "string" ? student.displayName : "",
+          graduationYear: String(student.graduationYear || ""),
+        },
+        program: { id: typeof program.id === "string" ? program.id : "" },
+      };
+    } catch (error) {
+      if (error.code === "ENOENT") return null;
+      throw new Error("The saved student profile could not be read.");
+    }
+  });
+  ipcMain.handle("profile:save", async (_, profile) => {
+    const student = profile?.student || {};
+    const program = profile?.program || {};
+    const payload = {
+      student: {
+        displayName: String(student.displayName || "").trim(),
+        graduationYear: String(student.graduationYear || ""),
+      },
+      program: { id: String(program.id || "") },
+    };
+    await fs.mkdir(app.getPath("userData"), { recursive: true });
+    await fs.writeFile(userSettingsPath(), JSON.stringify(payload, null, 2), "utf8");
+    return true;
+  });
+  ipcMain.handle("portfolio:confirm-unsaved", async (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    const { response } = await dialog.showMessageBox(window, {
+      type: "warning",
+      title: "Save changes?",
+      message: "This portfolio has unsaved changes.",
+      detail: "Save a copy before continuing?",
+      buttons: ["Save", "Don't Save", "Cancel"],
+      defaultId: 0,
+      cancelId: 2,
+      noLink: true,
+    });
+    return ["save", "discard", "cancel"][response] || "cancel";
+  });
+  ipcMain.on("portfolio:resolve-close", (event, allow) => {
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (!window || window.isDestroyed()) return;
+    closePending.delete(window);
+    if (!allow) {
+      if (isQuitting) isQuitting = false;
+      return;
+    }
+    closeApproved.add(window);
+    window.close();
   });
   ipcMain.handle("window:set-fullscreen", (event, enabled) => {
     const window = BrowserWindow.fromWebContents(event.sender);
@@ -762,5 +858,16 @@ app.whenReady().then(() => {
   });
 });
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
+  if (isQuitting || process.platform !== "darwin") app.quit();
+});
+app.on("before-quit", (event) => {
+  if (isQuitting) return;
+  event.preventDefault();
+  isQuitting = true;
+  const windows = [...mainWindows].filter((window) => !window.isDestroyed());
+  if (!windows.length) {
+    app.quit();
+    return;
+  }
+  windows.forEach((window) => window.close());
 });
